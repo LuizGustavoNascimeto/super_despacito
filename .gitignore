@@ -1,0 +1,74 @@
+# Segredos
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+secrets.json
+
+# Log do gateway (gateway-go grava data.csv no cwd)
+data.csv
+*.log
+
+# Go
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+coverage.txt
+coverage.html
+vendor/
+go.work
+go.work.sum
+__debug_bin*
+
+# binario sem extensao: `go build` usa o nome do modulo
+gateway-go/gateway-arduino
+gateway-go/gateway-go
+
+# C / AVR
+*.o
+*.obj
+*.a
+*.d
+*.su
+*.gch
+
+# Arduino IDE e PlatformIO
+build/
+build-*/
+.pio/
+.pioenvs/
+.piolibdeps/
+*.hex
+*.eep
+*.elf
+*.bin
+*.map
+*.lss
+*.sym
+
+# Web (se entrar ferramenta de build)
+node_modules/
+.cache/
+dist/
+
+# OS
+.DS_Store
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# Editor (regras em .cursor/ ficam no repo)
+.idea/
+.vscode/
+*.swp
+*~
+*.tmp

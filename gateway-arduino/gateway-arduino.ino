@@ -1,0 +1,173 @@
+#include <RF24.h>
+
+// PACKET
+// +------+--------+------+------+--------+
+// | DEST | SOURCE | FLAG | TIPO | MILLIS |
+// +------+--------+------+------+--------+
+// FLAG: 0 = DATA, 1 = ACK
+// TIPO: SETUP 0x01, BEGIN 0x02, EVENT 0x03
+// MILLIS: uint32 little-endian, relogio do no
+// Serial pro Go: 0xAA, tipo, millis. Go ancora na chegada do SETUP.
+
+struct Packet {
+  byte dest;
+  byte source;
+  byte flag;
+  byte tipo;
+  uint32_t ms;
+};
+
+static_assert(sizeof(Packet) == 8, "payload");
+
+const byte CE_PIN = 7;
+const byte CSN_PIN = 8;
+RF24 radio(CE_PIN, CSN_PIN);
+uint64_t address[2] = {0x3030303030LL, 0x3030303030LL};
+
+const byte LUIZ = 25;
+const byte GODOI = 30;
+const byte MURILLO = 2;
+const byte MY_ADDRESS = LUIZ; // Set before flashing
+
+const byte DATA = 0;
+const byte ACK = 1;
+const byte MARCA_FRAME = 0xAA;
+const byte TIPO_SETUP = 0x01;
+const byte TIPO_BEGIN = 0x02;
+const byte TIPO_EVENTO = 0x03;
+
+void setup() {
+  checarQuadro();
+  Serial.begin(9600);
+  while (!Serial) {}
+
+  if (!radio.begin()) {
+    Serial.println(F("Radio hardware is not responding!!"));
+    while (1) {}
+  }
+
+  radio.setPALevel(RF24_PA_MAX);
+  radio.setChannel(37); // Set before flashing
+  radio.setPayloadSize(sizeof(Packet));
+  radio.setAutoAck(false);
+  radio.setCRCLength(RF24_CRC_DISABLED);
+  radio.setDataRate(RF24_250KBPS);
+
+  radio.openWritingPipe(address[0]);
+  radio.openReadingPipe(0, address[1]);
+
+
+  
+  radio.startListening();
+
+
+  
+}
+
+bool tipoValido(byte tipo) {
+  return tipo == TIPO_SETUP || tipo == TIPO_BEGIN || tipo == TIPO_EVENTO;
+}
+
+void quadro(byte tipo, uint32_t ms, byte out[6]) {
+  out[0] = MARCA_FRAME;
+  out[1] = tipo;
+  out[2] = (byte)ms;
+  out[3] = (byte)(ms >> 8);
+  out[4] = (byte)(ms >> 16);
+  out[5] = (byte)(ms >> 24);
+}
+
+void escreverQuadro(byte tipo, uint32_t ms) {
+  byte out[6];
+  quadro(tipo, ms, out);
+  Serial.write(out, sizeof(out));
+}
+
+void checarQuadro() {
+  byte out[6];
+  quadro(TIPO_EVENTO, 0xA1B2C3D4UL, out);
+  if (out[0] != MARCA_FRAME || out[1] != TIPO_EVENTO || out[2] != 0xD4 ||
+      out[3] != 0xC3 || out[4] != 0xB2 || out[5] != 0xA1) {
+    while (1) {}
+  }
+}
+
+// Listen briefly and report whether the channel is busy.
+bool channelBusy() {
+  radio.flush_rx();
+  radio.startListening();
+  delayMicroseconds(200);
+  radio.stopListening();
+  return radio.testCarrier();
+}
+
+// Returns false when the channel stays busy.
+bool sendIfIdle(const Packet &packet) {
+  int waitUs = 5;
+  for (int attempt = 0; attempt < 4; attempt++) {
+    if (channelBusy()) {
+      delayMicroseconds(waitUs);
+      waitUs *= 5;
+      // Serial.println(F("new try")); 
+      continue;
+    }
+    radio.write(&packet, sizeof(packet));
+    // Serial.println(F("send")); 
+    return true;
+  }
+  return false;
+}
+
+void send(byte dest, byte tipo, uint32_t ms) {
+  Packet packet = {dest, MY_ADDRESS, DATA, tipo, ms};
+
+  radio.stopListening();
+  if (!sendIfIdle(packet)) {
+    // Serial.println(F("Gave up resending, meio ocupado")); 
+    return;
+  }
+  radio.startListening();
+  delayMicroseconds(300);
+  unsigned long started = millis();
+  while (millis() - started < 4000) {
+    if (!radio.available()) continue;
+
+    Packet reply;
+    radio.read(&reply, sizeof(reply));
+    // Serial.println(F("recebi algo")); 
+
+    if (reply.dest != MY_ADDRESS) continue;
+    // Serial.println(F("is for me")); 
+
+    if (reply.flag == ACK && reply.source == dest && reply.tipo == tipo && reply.ms == ms) {
+      // Serial.println(F("ACK recived"));
+      return;
+    }
+  }
+  // Serial.println(F("DESISTI DO ACK")); 
+}
+
+void receive() {
+  if (!radio.available()) return;
+
+  Packet packet;
+  radio.read(&packet, sizeof(packet));
+  if (packet.dest != MY_ADDRESS || packet.flag != DATA) return;
+  if (!tipoValido(packet.tipo)) return;
+
+  Packet ack = {packet.source, MY_ADDRESS, ACK, packet.tipo, packet.ms};
+  radio.stopListening();
+  delayMicroseconds(50);
+  radio.write(&ack, sizeof(ack));
+  radio.startListening();
+  // millis do no, nao o millis() daqui: o no segurou o quadro no buffer
+  escreverQuadro(packet.tipo, packet.ms);
+}
+
+void loop() {
+  //send(GODOI, TIPO_EVENTO, millis());
+  receive();
+
+  //delay(1000);
+}
+

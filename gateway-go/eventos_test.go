@@ -1,0 +1,254 @@
+package main
+
+import (
+	"bufio"
+	"encoding/binary"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestExtrairFrames(t *testing.T) {
+	var frame [6]byte
+	frame[0] = marcaFrame
+	frame[1] = tipoEvento
+	binary.LittleEndian.PutUint32(frame[2:], 1000)
+
+	buf := []byte{0x00, 0xAA, 0x7F}
+	buf = append(buf, frame[:]...)
+	buf = append(buf, 0xAA, tipoSetup)
+
+	frames, resto := extrairFrames(buf)
+	if len(frames) != 1 {
+		t.Fatalf("frames=%d", len(frames))
+	}
+	if frames[0] != frame {
+		t.Fatalf("frame=%v", frames[0])
+	}
+	if len(resto) != 2 || resto[0] != marcaFrame || resto[1] != tipoSetup {
+		t.Fatalf("resto=%v", resto)
+	}
+}
+
+func TestSessao(t *testing.T) {
+	var s sessao
+	ancora := time.Date(2026, 11, 18, 12, 0, 0, 0, fuso)
+
+	if _, ok := s.aplicar(tipoEvento, 50, ancora); ok {
+		t.Fatal("evento antes de SETUP")
+	}
+	if _, ok := s.aplicar(tipoBegin, 0, ancora); ok {
+		t.Fatal("BEGIN nao grava")
+	}
+	if _, ok := s.aplicar(tipoSetup, 1000, ancora); ok {
+		t.Fatal("SETUP nao grava")
+	}
+	if _, ok := s.aplicar(tipoEvento, 1500, ancora); ok {
+		t.Fatal("evento antes de BEGIN")
+	}
+	if _, ok := s.aplicar(tipoBegin, 0, ancora); ok {
+		t.Fatal("BEGIN nao grava")
+	}
+
+	want := ancora.Add(1500 * time.Millisecond)
+	got, ok := s.aplicar(tipoEvento, 2500, want)
+	if !ok {
+		t.Fatal("evento valido")
+	}
+	if !got.Equal(want) {
+		t.Fatalf("got %s want %s", got, want)
+	}
+	if _, ok := s.aplicar(tipoEvento, 999, ancora); ok {
+		t.Fatal("millis menor que SETUP")
+	}
+
+	nova := ancora.Add(time.Hour)
+	s.aplicar(tipoSetup, 10, nova)
+	if _, ok := s.aplicar(tipoEvento, 20, nova); ok {
+		t.Fatal("SETUP novo exige BEGIN")
+	}
+	s.aplicar(tipoBegin, 0, nova)
+	got, ok = s.aplicar(tipoEvento, 11, nova.Add(time.Millisecond))
+	if !ok || !got.Equal(nova.Add(time.Millisecond)) {
+		t.Fatalf("reancora got %s ok %v", got, ok)
+	}
+
+	got, ok = s.aplicar(tipoEvento, 10+48*60*60*1000, nova)
+	if !ok || !got.Equal(nova) {
+		t.Fatalf("futuro got %s ok %v", got, ok)
+	}
+}
+
+func TestTruncaEventoFuturoNoCSV(t *testing.T) {
+	dir := t.TempDir()
+	caminho := filepath.Join(dir, "data.csv")
+	corpo := "timestamp\n2027-01-10T17:13:51.5796646-03:00\n2026-11-18T20:46:26.8609391-03:00\n"
+	if err := os.WriteFile(caminho, []byte(corpo), 0644); err != nil {
+		t.Fatal(err)
+	}
+	b := novaBase(caminho)
+	antes := time.Now().Add(-time.Second)
+	out := b.lerCasa(filtro{})
+	if len(out) != 2 {
+		t.Fatalf("linhas %d", len(out))
+	}
+	got, err := time.Parse(time.RFC3339Nano, out[0])
+	if err != nil || got.Before(antes) || got.After(time.Now()) {
+		t.Fatalf("truncado %s err %v", out[0], err)
+	}
+	if out[1] != "2026-11-18T20:46:26.8609391-03:00" {
+		t.Fatalf("vizinho %s", out[1])
+	}
+	disco, err := os.ReadFile(caminho)
+	if err != nil || strings.Contains(string(disco), "2027-01-10") {
+		t.Fatalf("csv %s err %v", disco, err)
+	}
+	deNovo := b.lerCasa(filtro{})
+	if deNovo[0] != out[0] {
+		t.Fatalf("releitura %s vs %s", deNovo[0], out[0])
+	}
+}
+
+func TestFiltroDiaInteiro(t *testing.T) {
+	q := url.Values{}
+	q.Set("startDate", "2026-11-18")
+	q.Set("endDate", "2026-11-18")
+	f, err := parseFiltro(q)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	dentro := time.Date(2026, 11, 18, 23, 59, 59, 999999999, fuso)
+	antes := time.Date(2026, 11, 17, 23, 59, 59, 0, fuso)
+	depois := time.Date(2026, 11, 19, 0, 0, 0, 0, fuso)
+	if !f.casa(dentro) || f.casa(antes) || f.casa(depois) {
+		t.Fatalf("intervalo fechado dentro=%v antes=%v depois=%v", f.casa(dentro), f.casa(antes), f.casa(depois))
+	}
+
+	soFim, err := parseFiltro(url.Values{"endDate": {"2026-11-18"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !soFim.casa(antes) || !soFim.casa(dentro) || soFim.casa(depois) {
+		t.Fatal("so endDate")
+	}
+
+	soInicio, err := parseFiltro(url.Values{"startDate": {"2026-11-18"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if soInicio.casa(antes) || !soInicio.casa(dentro) || !soInicio.casa(depois) {
+		t.Fatal("so startDate")
+	}
+
+	if _, err := parseFiltro(url.Values{"startDate": {"18-11-2026"}}); err == nil {
+		t.Fatal("data invalida")
+	}
+}
+
+func TestSSEHistoricoELive(t *testing.T) {
+	dir := t.TempDir()
+	caminho := filepath.Join(dir, "data.csv")
+	corpo := "timestamp\n2026-11-18T20:46:26.8609391-03:00\n2026-11-17T10:00:00-03:00\n"
+	if err := os.WriteFile(caminho, []byte(corpo), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	b := novaBase(caminho)
+	mux := http.NewServeMux()
+	mux.HandleFunc("/events", b.tratarEventos)
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+
+	res, err := http.Get(srv.URL + "/events?startDate=2026-11-18&endDate=2026-11-18")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { res.Body.Close() })
+
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("status %d", res.StatusCode)
+	}
+	if got := res.Header.Get("Access-Control-Allow-Origin"); got != origemCORS {
+		t.Fatalf("cors %s", got)
+	}
+	if ct := res.Header.Get("Content-Type"); ct != "text/event-stream" {
+		t.Fatalf("content-type %s", ct)
+	}
+
+	lido := make(chan string, 4)
+	go func() {
+		sc := bufio.NewScanner(res.Body)
+		var bloco strings.Builder
+		for sc.Scan() {
+			linha := sc.Text()
+			if linha == "" {
+				if bloco.Len() > 0 {
+					lido <- bloco.String()
+					bloco.Reset()
+				}
+				continue
+			}
+			bloco.WriteString(linha)
+			bloco.WriteByte('\n')
+		}
+	}()
+
+	select {
+	case got := <-lido:
+		if got != "data: 2026-11-18T20:46:26.8609391-03:00\n" {
+			t.Fatalf("historico %q", got)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("timeout historico")
+	}
+
+	fora := time.Date(2026, 11, 19, 12, 0, 0, 0, fuso)
+	if err := b.gravar(fora); err != nil {
+		t.Fatal(err)
+	}
+	dentro := time.Date(2026, 11, 18, 21, 0, 0, 0, fuso)
+	if err := b.gravar(dentro); err != nil {
+		t.Fatal(err)
+	}
+
+	select {
+	case got := <-lido:
+		want := "data: " + dentro.Format(time.RFC3339Nano) + "\n"
+		if got != want {
+			t.Fatalf("live %q", got)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("timeout live")
+	}
+
+	salvo, err := os.ReadFile(caminho)
+	if err != nil {
+		t.Fatal(err)
+	}
+	texto := string(salvo)
+	if !strings.Contains(texto, "2026-11-18T20:46:26.8609391-03:00") {
+		t.Fatal("apagou historico")
+	}
+	if !strings.Contains(texto, fora.Format(time.RFC3339Nano)) {
+		t.Fatal("nao gravou fora do filtro")
+	}
+	if !strings.Contains(texto, dentro.Format(time.RFC3339Nano)) {
+		t.Fatal("nao gravou dentro do filtro")
+	}
+}
+
+func TestDataInvalida(t *testing.T) {
+	b := novaBase(filepath.Join(t.TempDir(), "data.csv"))
+	req := httptest.NewRequest(http.MethodGet, "/events?endDate=2026-13-40", nil)
+	rec := httptest.NewRecorder()
+	b.tratarEventos(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status %d", rec.Code)
+	}
+}

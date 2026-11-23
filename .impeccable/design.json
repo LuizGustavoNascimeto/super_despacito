@@ -1,0 +1,328 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-23T22:20:00-03:00",
+  "title": "Design System: Super despacito",
+  "extensions": {
+    "colorMeta": {
+      "faixa": {
+        "role": "primary",
+        "displayName": "Plantão indigo",
+        "canonical": "#1c2438",
+        "tonalRamp": [
+          "oklch(15% 0.016 267)",
+          "oklch(27% 0.027 267)",
+          "oklch(39% 0.035 267)",
+          "oklch(51% 0.039 267)",
+          "oklch(63% 0.039 267)",
+          "oklch(75% 0.031 267)",
+          "oklch(86% 0.019 267)",
+          "oklch(95% 0.009 267)"
+        ]
+      },
+      "papel": {
+        "role": "neutral",
+        "displayName": "Bench paper",
+        "canonical": "#f3efe4",
+        "tonalRamp": [
+          "oklch(15% 0.006 90)",
+          "oklch(27% 0.010 90)",
+          "oklch(39% 0.013 90)",
+          "oklch(51% 0.015 90)",
+          "oklch(63% 0.015 90)",
+          "oklch(75% 0.012 90)",
+          "oklch(86% 0.007 90)",
+          "oklch(95% 0.003 90)"
+        ]
+      },
+      "folha": {
+        "role": "neutral",
+        "displayName": "Sheet",
+        "canonical": "#fbf8f1",
+        "tonalRamp": [
+          "oklch(15% 0.004 87)",
+          "oklch(27% 0.007 87)",
+          "oklch(39% 0.009 87)",
+          "oklch(51% 0.010 87)",
+          "oklch(63% 0.010 87)",
+          "oklch(75% 0.008 87)",
+          "oklch(86% 0.005 87)",
+          "oklch(95% 0.002 87)"
+        ]
+      },
+      "tinta": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#1a1c16",
+        "tonalRamp": [
+          "oklch(15% 0.005 122)",
+          "oklch(27% 0.008 122)",
+          "oklch(39% 0.010 122)",
+          "oklch(51% 0.012 122)",
+          "oklch(63% 0.012 122)",
+          "oklch(75% 0.009 122)",
+          "oklch(86% 0.006 122)",
+          "oklch(95% 0.003 122)"
+        ]
+      },
+      "tinta-hover": {
+        "role": "neutral",
+        "displayName": "Pressed ink",
+        "canonical": "#2c3126",
+        "tonalRamp": [
+          "oklch(15% 0.008 127)",
+          "oklch(27% 0.014 127)",
+          "oklch(39% 0.018 127)",
+          "oklch(51% 0.020 127)",
+          "oklch(63% 0.020 127)",
+          "oklch(75% 0.016 127)",
+          "oklch(86% 0.010 127)",
+          "oklch(95% 0.004 127)"
+        ]
+      },
+      "ambar": {
+        "role": "secondary",
+        "displayName": "Series amber",
+        "canonical": "#e2a21a",
+        "tonalRamp": [
+          "oklch(15% 0.061 79)",
+          "oklch(27% 0.103 79)",
+          "oklch(39% 0.133 79)",
+          "oklch(51% 0.151 79)",
+          "oklch(63% 0.151 79)",
+          "oklch(75% 0.118 79)",
+          "oklch(86% 0.073 79)",
+          "oklch(95% 0.033 79)"
+        ]
+      },
+      "marca": {
+        "role": "neutral",
+        "displayName": "Hour mark",
+        "canonical": "#f6e7c4",
+        "tonalRamp": [
+          "oklch(15% 0.019 88)",
+          "oklch(27% 0.033 88)",
+          "oklch(39% 0.043 88)",
+          "oklch(51% 0.049 88)",
+          "oklch(63% 0.049 88)",
+          "oklch(75% 0.038 88)",
+          "oklch(86% 0.023 88)",
+          "oklch(95% 0.011 88)"
+        ]
+      },
+      "linha": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#d9d1c2",
+        "tonalRamp": [
+          "oklch(15% 0.009 83)",
+          "oklch(27% 0.015 83)",
+          "oklch(39% 0.020 83)",
+          "oklch(51% 0.022 83)",
+          "oklch(63% 0.022 83)",
+          "oklch(75% 0.017 83)",
+          "oklch(86% 0.011 83)",
+          "oklch(95% 0.005 83)"
+        ]
+      },
+      "mudo": {
+        "role": "neutral",
+        "displayName": "Quiet ink",
+        "canonical": "#3e3a32",
+        "tonalRamp": [
+          "oklch(15% 0.006 85)",
+          "oklch(27% 0.010 85)",
+          "oklch(39% 0.013 85)",
+          "oklch(51% 0.015 85)",
+          "oklch(63% 0.015 85)",
+          "oklch(75% 0.011 85)",
+          "oklch(86% 0.007 85)",
+          "oklch(95% 0.003 85)"
+        ]
+      },
+      "erro": {
+        "role": "error",
+        "displayName": "Fault ink",
+        "canonical": "#8e1e16",
+        "tonalRamp": [
+          "oklch(15% 0.060 29)",
+          "oklch(27% 0.101 29)",
+          "oklch(39% 0.131 29)",
+          "oklch(51% 0.149 29)",
+          "oklch(63% 0.149 29)",
+          "oklch(75% 0.116 29)",
+          "oklch(86% 0.071 29)",
+          "oklch(95% 0.033 29)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "The name in the band."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Sheet titles."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "The sticky day, with the zone written after it."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Status, sentences, fields, and the clock."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "The hour numeral under each cell."
+      }
+    },
+    "shadows": [
+      {
+        "name": "sheet",
+        "value": "0 12px 28px rgba(28, 36, 56, 0.08)",
+        "purpose": "The only drop shadow: a soft lift of the sheet off the paper, tinted with the band."
+      },
+      {
+        "name": "anel-recente",
+        "value": "0 0 0 2px var(--folha), 0 0 0 4px var(--faixa)",
+        "purpose": "State ring on the latest occupied hour. Not an elevation shadow; do not reuse it to lift a surface."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-step",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Ease for the lamp tick and the hour-step height."
+      },
+      {
+        "name": "duration-step",
+        "value": "180ms",
+        "purpose": "Duration of the lamp tick and the hour-step height."
+      },
+      {
+        "name": "reduced",
+        "value": "animation: none; transition: none",
+        "purpose": "Under prefers-reduced-motion, the lamp tick and the step height do not move."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "compact",
+        "value": "720px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Band",
+      "kind": "nav",
+      "refersTo": "band",
+      "description": "Full-width indigo band: the name on the left, the lamp and the connection on the right.",
+      "html": "<header class=\"ds-topo\"><h1 class=\"ds-nome\">Super despacito</h1><p class=\"ds-ligacao\"><span class=\"ds-lampada ds-viva\"></span><span>ao vivo</span></p></header>",
+      "css": ".ds-topo { min-height: 72px; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 32px; background: var(--faixa); color: var(--papel); } .ds-nome { margin: 0; font-family: \"Archivo Narrow\", sans-serif; font-weight: 700; font-size: 2rem; letter-spacing: -0.03em; line-height: 1; } .ds-ligacao { display: flex; align-items: center; gap: 10px; margin: 0; font-family: \"Atkinson Hyperlegible\", sans-serif; font-size: 1.05rem; } .ds-lampada { width: 12px; height: 12px; border: 2px solid var(--papel); border-radius: 50%; background: transparent; display: inline-block; } .ds-lampada.ds-viva { background: var(--ambar); border-color: var(--ambar); } .ds-lampada.ds-tick { animation: ds-tick 180ms cubic-bezier(0.16, 1, 0.3, 1); } @keyframes ds-tick { 0% { opacity: 1; } 40% { opacity: 0.35; } 100% { opacity: 1; } } @media (prefers-reduced-motion: reduce) { .ds-lampada.ds-tick { animation: none; } }"
+    },
+    {
+      "name": "Aplicar",
+      "kind": "button",
+      "refersTo": "button-apply",
+      "description": "The only button. Ink on paper, in the board face. Hover uses pressed ink.",
+      "html": "<button class=\"ds-aplicar\" type=\"submit\">Aplicar</button>",
+      "css": ".ds-aplicar { font-family: \"Archivo Narrow\", sans-serif; font-weight: 700; font-size: 1.05rem; line-height: 1; letter-spacing: -0.02em; color: var(--papel); background: var(--tinta); border: 0; border-radius: 8px; padding: 10px 16px; cursor: pointer; } .ds-aplicar:hover { background: #2c3126; } .ds-aplicar:focus-visible { outline: 2px solid var(--faixa); outline-offset: 3px; } .ds-aplicar:disabled { opacity: 0.45; cursor: not-allowed; }"
+    },
+    {
+      "name": "Date field",
+      "kind": "input",
+      "refersTo": "input-date",
+      "description": "A date in the filter. Label in quiet ink, value on bench paper, hairline border.",
+      "html": "<label class=\"ds-campo\">De <input class=\"ds-data\" type=\"date\" value=\"2026-11-18\"></label>",
+      "css": ".ds-campo { display: flex; flex-direction: column; gap: 4px; color: var(--mudo); font-family: \"Atkinson Hyperlegible\", sans-serif; font-size: 0.9rem; } .ds-data { font-family: \"Atkinson Hyperlegible\", sans-serif; font-size: 1rem; line-height: 1.2; color: var(--tinta); background: var(--papel); border: 1px solid var(--linha); border-radius: 8px; padding: 8px 10px; } .ds-data:focus-visible { outline: 2px solid var(--faixa); outline-offset: 3px; }"
+    },
+    {
+      "name": "Sheet",
+      "kind": "card",
+      "refersTo": "sheet",
+      "description": "The only container. Lighter than the page, hairline edge, one soft shadow.",
+      "html": "<section class=\"ds-sheet\"><h2 class=\"ds-sheet-title\">Por hora</h2></section>",
+      "css": ".ds-sheet { background: var(--folha); color: var(--tinta); border: 1px solid var(--linha); border-radius: 12px; box-shadow: 0 12px 28px rgba(28, 36, 56, 0.08); padding: 22px 20px 18px; } .ds-sheet-title { margin: 0 0 12px; font-family: \"Archivo Narrow\", sans-serif; font-weight: 700; font-size: 1.75rem; letter-spacing: -0.03em; line-height: 1.1; }"
+    },
+    {
+      "name": "Hour board",
+      "kind": "custom",
+      "description": "Twenty-four equal hours on one ink baseline. Empty stays a numeral; occupied rises in amber steps; the latest occupied hour takes the indigo ring.",
+      "html": "<div class=\"ds-horas\" role=\"group\"><button class=\"ds-celula\" type=\"button\" disabled data-vazio=\"true\"><span class=\"ds-trilho\"><span class=\"ds-barra\"></span></span><span class=\"ds-num\">00</span></button><button class=\"ds-celula\" type=\"button\" disabled data-vazio=\"true\"><span class=\"ds-trilho\"><span class=\"ds-barra\"></span></span><span class=\"ds-num\">01</span></button><button class=\"ds-celula\" type=\"button\" disabled data-vazio=\"true\"><span class=\"ds-trilho\"><span class=\"ds-barra\"></span></span><span class=\"ds-num\">02</span></button><button class=\"ds-celula\" type=\"button\" disabled data-vazio=\"true\"><span class=\"ds-trilho\"><span class=\"ds-barra\"></span></span><span class=\"ds-num\">03</span></button><button class=\"ds-celula\" type=\"button\" disabled data-vazio=\"true\"><span class=\"ds-trilho\"><span class=\"ds-barra\"></span></span><span class=\"ds-num\">04</span></button><button class=\"ds-celula\" type=\"button\" disabled data-vazio=\"true\"><span class=\"ds-trilho\"><span class=\"ds-barra\"></span></span><span class=\"ds-num\">05</span></button><button class=\"ds-celula\" type=\"button\" disabled data-vazio=\"true\"><span class=\"ds-trilho\"><span class=\"ds-barra\"></span></span><span class=\"ds-num\">06</span></button><button class=\"ds-celula\" type=\"button\" disabled data-vazio=\"true\"><span class=\"ds-trilho\"><span class=\"ds-barra\"></span></span><span class=\"ds-num\">07</span></button><button class=\"ds-celula\" type=\"button\" data-vazio=\"false\"><span class=\"ds-trilho\"><span class=\"ds-barra\" style=\"--degrau:1\"></span></span><span class=\"ds-num\">08</span></button><button class=\"ds-celula\" type=\"button\" disabled data-vazio=\"true\"><span class=\"ds-trilho\"><span class=\"ds-barra\"></span></span><span class=\"ds-num\">09</span></button><button class=\"ds-celula\" type=\"button\" disabled data-vazio=\"true\"><span class=\"ds-trilho\"><span class=\"ds-barra\"></span></span><span class=\"ds-num\">10</span></button><button class=\"ds-celula\" type=\"button\" disabled data-vazio=\"true\"><span class=\"ds-trilho\"><span class=\"ds-barra\"></span></span><span class=\"ds-num\">11</span></button><button class=\"ds-celula\" type=\"button\" disabled data-vazio=\"true\"><span class=\"ds-trilho\"><span class=\"ds-barra\"></span></span><span class=\"ds-num\">12</span></button><button class=\"ds-celula\" type=\"button\" disabled data-vazio=\"true\"><span class=\"ds-trilho\"><span class=\"ds-barra\"></span></span><span class=\"ds-num\">13</span></button><button class=\"ds-celula\" type=\"button\" data-vazio=\"false\"><span class=\"ds-trilho\"><span class=\"ds-barra\" style=\"--degrau:3\"></span></span><span class=\"ds-num\">14</span></button><button class=\"ds-celula\" type=\"button\" disabled data-vazio=\"true\"><span class=\"ds-trilho\"><span class=\"ds-barra\"></span></span><span class=\"ds-num\">15</span></button><button class=\"ds-celula\" type=\"button\" disabled data-vazio=\"true\"><span class=\"ds-trilho\"><span class=\"ds-barra\"></span></span><span class=\"ds-num\">16</span></button><button class=\"ds-celula\" type=\"button\" disabled data-vazio=\"true\"><span class=\"ds-trilho\"><span class=\"ds-barra\"></span></span><span class=\"ds-num\">17</span></button><button class=\"ds-celula\" type=\"button\" disabled data-vazio=\"true\"><span class=\"ds-trilho\"><span class=\"ds-barra\"></span></span><span class=\"ds-num\">18</span></button><button class=\"ds-celula\" type=\"button\" disabled data-vazio=\"true\"><span class=\"ds-trilho\"><span class=\"ds-barra\"></span></span><span class=\"ds-num\">19</span></button><button class=\"ds-celula\" type=\"button\" data-vazio=\"false\"><span class=\"ds-trilho\"><span class=\"ds-barra\" style=\"--degrau:4\"></span></span><span class=\"ds-num\">20</span></button><button class=\"ds-celula\" type=\"button\" disabled data-vazio=\"true\"><span class=\"ds-trilho\"><span class=\"ds-barra\"></span></span><span class=\"ds-num\">21</span></button><button class=\"ds-celula\" type=\"button\" data-vazio=\"false\" data-recente=\"true\"><span class=\"ds-trilho\"><span class=\"ds-barra\" style=\"--degrau:2\"></span></span><span class=\"ds-num\">22</span></button><button class=\"ds-celula\" type=\"button\" disabled data-vazio=\"true\"><span class=\"ds-trilho\"><span class=\"ds-barra\"></span></span><span class=\"ds-num\">23</span></button></div>",
+      "css": ".ds-horas { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 6px; padding-top: 4px; } .ds-celula { appearance: none; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px; height: 220px; min-width: 0; padding: 0; border: 0; background: transparent; color: var(--tinta); cursor: pointer; } .ds-celula:disabled { cursor: default; } .ds-celula:focus-visible { outline: 2px solid var(--faixa); outline-offset: 3px; } .ds-trilho { flex: 1; width: 100%; display: flex; align-items: flex-end; border-bottom: 1px solid var(--tinta); } .ds-barra { width: 100%; height: calc(var(--degrau, 0) * 22%); background: var(--ambar); border-radius: 3px 3px 0 0; transition: height 180ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-celula[data-vazio=\"true\"] .ds-barra { height: 0; background: transparent; } .ds-celula[data-recente=\"true\"] { border-radius: 4px; box-shadow: 0 0 0 2px var(--folha), 0 0 0 4px var(--faixa); } .ds-num { font-family: \"Archivo Narrow\", sans-serif; font-weight: 500; font-size: 0.85rem; font-variant-numeric: tabular-nums; } @media (prefers-reduced-motion: reduce) { .ds-barra { transition: none; } }"
+    },
+    {
+      "name": "Register",
+      "kind": "custom",
+      "refersTo": "register-row",
+      "description": "A day heading and one clock per row. The fraction sits in quiet ink. A selected hour washes its rows.",
+      "html": "<div class=\"ds-registro\"><h3 class=\"ds-dia\">18 de novembro de 2026, -03:00</h3><ol class=\"ds-lista\"><li class=\"ds-linha\"><span class=\"ds-relogio\">20:46:26<span class=\"ds-fracao\">.8609391</span></span></li><li class=\"ds-linha ds-marcada\"><span class=\"ds-relogio\">22:01:04<span class=\"ds-fracao\">.120</span></span></li></ol></div>",
+      "css": ".ds-dia { position: sticky; top: 0; margin: 20px 0 0; padding: 8px 0; background: var(--folha); color: var(--tinta); font-family: \"Archivo Narrow\", sans-serif; font-size: 1.25rem; font-weight: 700; letter-spacing: -0.02em; } .ds-lista { list-style: none; margin: 0; padding: 0; } .ds-linha { display: flex; align-items: baseline; border-top: 1px solid var(--linha); padding: 8px 4px; background: var(--folha); } .ds-linha.ds-marcada { background: #f6e7c4; } .ds-relogio { font-family: \"Atkinson Hyperlegible\", sans-serif; font-weight: 700; font-size: 1.75rem; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; color: var(--tinta); } .ds-fracao { font-weight: 400; font-size: 1rem; color: var(--mudo); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "O quadro de plantão",
+    "overview": "The day is a board of twenty-four hours. An hour with events lights in steps; an empty hour stays a numeral. This is a bench beside a live stream: warm paper, one indigo band, and a single amber that shows only where a pulse is visible.\n\nThe page is quiet and even. A full-width band, then two sheets in one column. The first sheet is the board. The second is the register: clocks grouped by day, narrowed by the same dates. It refuses a loose chart in a gray card and the costume of a serial monitor.\n\nThe latest occupied hour is not a special fill. Every occupied step is series amber; the latest one wears an indigo ring. Motion is a 180ms lamp tick and the same ease on the step height, both dropped when the reader prefers reduced motion.",
+    "keyCharacteristics": [
+      "Full-width indigo band: name on the left, lamp and connection on the right",
+      "Twenty-four equal cells on one ink baseline, four amber steps",
+      "Bench paper, a lighter sheet, a hairline, and one soft shadow",
+      "Archivo Narrow on the board, Atkinson Hyperlegible on the instant",
+      "Series amber only on the steps, the live lamp, the selection, and the caret"
+    ],
+    "rules": [
+      {
+        "name": "The Amber Limit Rule",
+        "body": "Series amber is the hour-step fill, the live lamp, the text selection, and the caret. It is not type, not a button, and not the band.",
+        "section": "colors"
+      },
+      {
+        "name": "The Band Rule",
+        "body": "The indigo band is full-bleed and holds the name on the left and the lamp with the connection on the right. The connection is not a card.",
+        "section": "colors"
+      },
+      {
+        "name": "The Two Voices Rule",
+        "body": "Archivo Narrow carries the board: the name, the sheet titles, the day, the hour numerals, and Aplicar. Atkinson Hyperlegible carries the status, the fields, the sentences, and every instant.",
+        "section": "typography"
+      },
+      {
+        "name": "The One Time Rule",
+        "body": "A register line is one clock on one baseline. A fractional second, when the timestamp has one, sits after it in quiet ink. The line has no second column.",
+        "section": "typography"
+      },
+      {
+        "name": "The Shared Baseline Rule",
+        "body": "The day is twenty-four equal columns on one ink line. An empty hour keeps its numeral and drops the step. An occupied hour rises in four steps, each 22% of the track, so the tallest step is 88%.",
+        "section": "layout"
+      },
+      {
+        "name": "The Sheet Rule",
+        "body": "The page is bench paper. A card is a lighter sheet with a hairline and one soft shadow. The recent hour is an indigo ring, not a lift and not a different fill.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Step Cap Rule",
+        "body": "An hour step meets the baseline square. Only its top corners round, by 3px.",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "Do paint every occupied hour in series amber (#e2a21a) on the shared ink baseline, and leave an empty hour as its numeral.",
+      "Do mark the latest occupied hour with a 4px ring: 2px of sheet, then 2px of plantão indigo.",
+      "Do read each instant in Atkinson Hyperlegible, tabular, with the fraction in quiet ink (#3e3a32).",
+      "Do run both the board and the register on the same De / Até dates.",
+      "Do theme the caret, the selection, the accent, and the scrollbar from the palette."
+    ],
+    "donts": [
+      "Don't float the hours as a gray chart card or dress the page as a serial monitor.",
+      "Don't set the board, the hours, or the name in monospace or a system display face. The faces are self-hosted Archivo Narrow and Atkinson Hyperlegible.",
+      "Don't use series amber for buttons, headings, the band, or body text.",
+      "Don't add a second fact to a register line. The line is the time.",
+      "Don't use a hard offset shadow. The sheet shadow is `0 12px 28px rgba(28, 36, 56, 0.08)`.",
+      "Don't add a dark theme. The scheme is light: paper page, indigo band."
+    ]
+  }
+}

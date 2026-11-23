@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Super despacito</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topo">
+    <h1>Super despacito</h1>
+    <p class="ligacao" id="ligacao">
+      <span class="lampada" id="lampada" aria-hidden="true"></span>
+      <span id="ligacao-texto">ligando</span>
+    </p>
+  </header>
+  <main>
+    <section class="card" aria-labelledby="tit-hora">
+      <h2 id="tit-hora">Por hora</h2>
+      <div class="horas" id="horas" role="group" aria-label="Eventos por hora do dia, fuso -03"></div>
+    </section>
+    <section class="card" aria-labelledby="tit-janela">
+      <h2 id="tit-janela">Recente</h2>
+      <div class="opcoes" role="group" aria-label="Intervalo recente">
+        <button type="button" data-janela="s" aria-pressed="true">60 segundos</button>
+        <button type="button" data-janela="m" aria-pressed="false">60 minutos</button>
+        <button type="button" data-janela="h" aria-pressed="false">24 horas</button>
+      </div>
+      <div class="horas densa" id="janela" role="group" aria-label="Eventos no intervalo recente"></div>
+      <p class="eixo" id="eixo"></p>
+    </section>
+    <section class="card" aria-labelledby="tit-cal">
+      <h2 id="tit-cal">Calendário</h2>
+      <div class="mes-nav">
+        <button type="button" class="secundario" id="mes-antes" aria-label="Mês anterior">Anterior</button>
+        <p id="mes-rotulo"></p>
+        <button type="button" class="secundario" id="mes-depois" aria-label="Próximo mês">Próximo</button>
+      </div>
+      <div class="semana" aria-hidden="true">
+        <span>seg</span><span>ter</span><span>qua</span><span>qui</span><span>sex</span><span>sáb</span><span>dom</span>
+      </div>
+      <div class="grade" id="calendario" role="group" aria-label="Dias com eventos, fuso -03"></div>
+    </section>
+    <section class="card" aria-labelledby="tit-reg">
+      <h2 id="tit-reg">Registro</h2>
+      <form id="filtro">
+        <label>De <input type="date" name="startDate" id="de"></label>
+        <label>Até <input type="date" name="endDate" id="ate"></label>
+        <label>Ordem
+          <select id="ordem">
+            <option value="velho">Mais velho</option>
+            <option value="novo">Mais novo</option>
+          </select>
+        </label>
+        <button type="submit">Aplicar</button>
+        <button type="button" class="secundario" id="limpar">Limpar</button>
+      </form>
+      <p class="erro" id="erro" role="alert" hidden></p>
+      <div id="registro"></div>
+      <p class="vazio" id="vazio" hidden>Nenhum evento neste intervalo. Ajuste as datas ou espere o próximo pulso.</p>
+    </section>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

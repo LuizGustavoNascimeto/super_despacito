@@ -1,0 +1,170 @@
+#include <RF24.h>
+#include <printf.h>
+
+// PACKET
+// +------+--------+------+------+--------+
+// | DEST | SOURCE | FLAG | TIPO | MILLIS |
+// +------+--------+------+------+--------+
+// FLAG: 0 = DATA, 1 = ACK
+// TIPO: SETUP 0x01, BEGIN 0x02, EVENT 0x03
+// MILLIS: uint32 little-endian, relogio deste no
+
+struct Packet {
+  byte dest;
+  byte source;
+  byte flag;
+  byte tipo;
+  uint32_t ms;
+};
+
+static_assert(sizeof(Packet) == 8, "payload");
+
+const byte CE_PIN = 7;
+const byte CSN_PIN = 8;
+RF24 radio(CE_PIN, CSN_PIN);
+uint64_t address[2] = {0x3030303030LL, 0x3030303030LL};
+
+const byte LUIZ = 25;
+const byte GODOI = 30;
+const byte MURILLO = 2;
+const byte MY_ADDRESS = GODOI; // Set before flashing
+
+const byte DATA = 0;
+const byte ACK = 1;
+const byte TIPO_SETUP = 0x01;
+const byte TIPO_BEGIN = 0x02;
+const byte TIPO_EVENTO = 0x03;
+
+void setup() {
+  Serial.begin(115200);
+  while (!Serial) {}
+  randomSeed(analogRead(A0));
+
+  if (!radio.begin()) {
+    Serial.println(F("Radio hardware is not responding!!"));
+    while (1) {}
+  }
+
+  radio.setPALevel(RF24_PA_MAX);
+  radio.setChannel(37); // Set before flashing
+  radio.setPayloadSize(sizeof(Packet));
+  radio.setAutoAck(false);
+  radio.setCRCLength(RF24_CRC_DISABLED);
+  radio.setDataRate(RF24_250KBPS);
+
+  radio.openWritingPipe(address[0]);
+  radio.openReadingPipe(0, address[1]);
+
+  printf_begin();
+  radio.printDetails();
+  radio.printPrettyDetails();
+  radio.stopListening();
+}
+
+void printPacket(const Packet *p, int n) {
+  const byte *b = (const byte *)p;
+  const char *k[] = {"DEST: ", "SRC: ", "FLAG: ", "DATA: "};
+
+  for (int i = 0; i < n; i++) {
+    if (i < 4) Serial.print(k[i]);
+    Serial.print(b[i]);
+    Serial.print(' ');
+  }
+
+  Serial.println();
+  Serial.println();
+}
+
+// Listen briefly and report whether the channel is busy.
+bool channelBusy() {
+  radio.flush_rx();
+  radio.startListening();
+  delayMicroseconds(200);
+  radio.stopListening();
+  return radio.testCarrier();
+}
+
+// Returns false when the channel stays busy.
+bool sendIfIdle(const Packet &packet) {
+  int waitUs = 5;
+  for (int attempt = 0; attempt < 4; attempt++) {
+    if (channelBusy()) {
+      delayMicroseconds(waitUs);
+      waitUs *= 5;
+      Serial.println(F("new try"));
+      continue;
+    }
+    radio.write(&packet, sizeof(packet));
+    return true;
+  }
+  return false;
+}
+
+bool send(byte dest, byte tipo, uint32_t ms) {
+  Packet packet = {dest, MY_ADDRESS, DATA, tipo, ms};
+
+  radio.stopListening();
+  if (!sendIfIdle(packet)) {
+    Serial.println(F("Gave up resending, meio ocupado"));
+    return false;
+  }
+  radio.startListening();
+  delayMicroseconds(300);
+  unsigned long started = millis();
+  while (millis() - started < 1000) {
+    if (!radio.available()) continue;
+
+    Packet reply;
+    radio.read(&reply, sizeof(reply));
+    printPacket(&reply, sizeof(reply));
+    if (reply.dest != MY_ADDRESS) continue;
+    printPacket(&packet, sizeof(packet));
+
+    if (reply.flag == ACK && reply.source == dest && reply.tipo == tipo && reply.ms == ms) {
+      Serial.println(F("ACK recived"));
+      return true;
+    }
+  }
+  Serial.print(F("gave up "));
+  Serial.println(ms);
+  return false;
+}
+
+void receive() {
+  radio.startListening();
+  if (!radio.available()) return;
+
+  Packet packet;
+  radio.read(&packet, sizeof(packet));
+  Serial.println(F("recived something"));
+  if (packet.dest != MY_ADDRESS || packet.flag != DATA) return;
+
+  Serial.println(F("is for me"));
+
+  Packet ack = {packet.source, MY_ADDRESS, ACK, packet.tipo, packet.ms};
+  radio.stopListening();
+  delayMicroseconds(50);
+  radio.write(&ack, sizeof(ack));
+  Serial.print(F("ACK sent"));
+}
+
+void loop() {
+  static byte fase = 0;
+  static unsigned long proximo = 0;
+
+  if (fase == 0) {
+    if (send(LUIZ, TIPO_SETUP, millis())) fase = 1;
+    return;
+  }
+  if (fase == 1) {
+    if (send(LUIZ, TIPO_BEGIN, millis())) fase = 2;
+    return;
+  }
+
+  unsigned long agora = millis();
+  if ((long)(agora - proximo) < 0) return;
+
+  uint32_t ms = millis();
+  send(LUIZ, TIPO_EVENTO, ms);
+  proximo = ms + 1000UL + (unsigned long)random(0, 1001);
+}
