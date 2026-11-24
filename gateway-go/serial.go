@@ -9,18 +9,20 @@ import (
 )
 
 const (
-	portaSerial         = "COM5"
+	portaSerial         = "COM3"
 	baud                = 9600
 	pausaReconexao      = 2 * time.Second
 	marcaFrame     byte = 0xAA
 	tipoSetup      byte = 0x01
 	tipoBegin      byte = 0x02
-	tipoEvento     byte = 0x03
+	tipoEntrada    byte = 0x03
+	tipoSaida      byte = 0x04
+	tamFrame            = 7
 )
 
-// Frame de 6 bytes: 0xAA, tipo, millis uint32 little-endian.
-// SETUP reancora e já traz o millis de sync. BEGIN libera evento.
-// EVENT grava o millis. Estouro de millis é ignorado.
+// Frame de 7 bytes: 0xAA, tipo, fonte, millis uint32 little-endian.
+// SETUP reancora o relógio daquela fonte. BEGIN libera.
+// ENTRADA grava data.csv. SAIDA grava exit.csv.
 
 type sessao struct {
 	sincronizada bool
@@ -46,7 +48,7 @@ func (s *sessao) aplicar(tipo byte, ms uint32, agora time.Time) (time.Time, bool
 		s.ouvindo = true
 		log.Println("BEGIN")
 		return time.Time{}, false
-	case tipoEvento:
+	case tipoEntrada, tipoSaida:
 		if !s.sincronizada || !s.ouvindo {
 			log.Println("EVENT antes de BEGIN, ignorado")
 			return time.Time{}, false
@@ -68,26 +70,26 @@ func (s *sessao) aplicar(tipo byte, ms uint32, agora time.Time) (time.Time, bool
 }
 
 func tipoValido(tipo byte) bool {
-	return tipo == tipoSetup || tipo == tipoBegin || tipo == tipoEvento
+	return tipo == tipoSetup || tipo == tipoBegin || tipo == tipoEntrada || tipo == tipoSaida
 }
 
-func extrairFrames(buf []byte) (frames [][6]byte, resto []byte) {
+func extrairFrames(buf []byte) (frames [][7]byte, resto []byte) {
 	i := 0
-	for len(buf[i:]) >= 6 {
+	for len(buf[i:]) >= tamFrame {
 		if buf[i] != marcaFrame || !tipoValido(buf[i+1]) {
 			i++
 			continue
 		}
-		var frame [6]byte
-		copy(frame[:], buf[i:i+6])
+		var frame [7]byte
+		copy(frame[:], buf[i:i+tamFrame])
 		frames = append(frames, frame)
-		i += 6
+		i += tamFrame
 	}
 	resto = append([]byte(nil), buf[i:]...)
 	return frames, resto
 }
 
-func loopSerial(b *base) {
+func loopSerial(entrada, saida *base) {
 	for {
 		// Abrir a COM reseta o Nano. Ler na hora: o frame de SETUP
 		// chega nesse intervalo. Purge depois do boot apaga ele.
@@ -98,17 +100,26 @@ func loopSerial(b *base) {
 			continue
 		}
 		log.Println(portaSerial, "aberta em 9600")
-		lerPorta(port, b)
+		lerPorta(port, entrada, saida)
 		port.Close()
 		log.Println("serial caiu, reabrindo", portaSerial)
 		time.Sleep(pausaReconexao)
 	}
 }
 
-func lerPorta(port serial.Port, b *base) {
+func aplicarFonte(sessoes map[byte]*sessao, fonte, tipo byte, ms uint32, agora time.Time) (time.Time, bool) {
+	s := sessoes[fonte]
+	if s == nil {
+		s = &sessao{}
+		sessoes[fonte] = s
+	}
+	return s.aplicar(tipo, ms, agora)
+}
+
+func lerPorta(port serial.Port, entrada, saida *base) {
 	acc := make([]byte, 0, 64)
 	tmp := make([]byte, 256)
-	var s sessao
+	sessoes := map[byte]*sessao{}
 
 	for {
 		n, err := port.Read(tmp)
@@ -117,12 +128,16 @@ func lerPorta(port serial.Port, b *base) {
 			frames, resto := extrairFrames(acc)
 			acc = resto
 			for _, frame := range frames {
-				ms := binary.LittleEndian.Uint32(frame[2:6])
-				quando, ok := s.aplicar(frame[1], ms, time.Now())
+				ms := binary.LittleEndian.Uint32(frame[3:7])
+				quando, ok := aplicarFonte(sessoes, frame[2], frame[1], ms, time.Now())
 				if !ok {
 					continue
 				}
-				if err := b.gravar(quando); err != nil {
+				destino := entrada
+				if frame[1] == tipoSaida {
+					destino = saida
+				}
+				if err := destino.gravar(quando); err != nil {
 					log.Println("erro ao escrever no csv:", err)
 				}
 			}

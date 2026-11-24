@@ -6,16 +6,19 @@ import (
 )
 
 const (
-	arquivo      = "data.csv"
-	enderecoHTTP = "127.0.0.1:8080"
+	arquivoEntrada = "data.csv"
+	arquivoSaida   = "exit.csv"
+	enderecoHTTP   = "127.0.0.1:8080"
 )
 
 func main() {
-	b := novaBase(arquivo)
-	go loopSerial(b)
+	entrada := novaBase(arquivoEntrada)
+	saida := novaBase(arquivoSaida)
+	go loopSerial(entrada, saida)
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("/events", b.tratarEventos)
+	mux.HandleFunc("/events", entrada.tratarEventos)
+	mux.HandleFunc("/saidas", saida.tratarEventos)
 	log.Println("HTTP em", enderecoHTTP)
 	log.Fatal(http.ListenAndServe(enderecoHTTP, mux))
 }

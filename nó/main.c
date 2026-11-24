@@ -6,7 +6,7 @@
 // | DEST | SOURCE | FLAG | TIPO | MILLIS |
 // +------+--------+------+------+--------+
 // FLAG: 0 = DATA, 1 = ACK
-// TIPO: SETUP 0x01, BEGIN 0x02, EVENT 0x03
+// TIPO: SETUP 0x01, BEGIN 0x02, ENTRADA 0x03, SAIDA 0x04
 // MILLIS: uint32 little-endian, relogio deste no
 
 struct Packet {
@@ -33,7 +33,9 @@ const byte DATA = 0;
 const byte ACK = 1;
 const byte TIPO_SETUP = 0x01;
 const byte TIPO_BEGIN = 0x02;
-const byte TIPO_EVENTO = 0x03;
+const byte TIPO_ENTRADA = 0x03;
+const byte TIPO_SAIDA = 0x04;
+const byte MEU_TIPO = TIPO_ENTRADA; // saida: TIPO_SAIDA e MY_ADDRESS = MURILLO
 
 const int trigger = 4;
 const int echo = 6; // 8 e o CSN do radio
@@ -183,7 +185,7 @@ void loop() {
   bool perto = dist > 0 && dist < LIMITE_CM;
   if (perto && !visto) {
     uint32_t ms = millis();
-    if (send(LUIZ, TIPO_EVENTO, ms)) visto = true;
+    if (send(LUIZ, MEU_TIPO, ms)) visto = true;
   } else if (!perto) {
     visto = false;
   }

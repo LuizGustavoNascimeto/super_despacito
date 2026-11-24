@@ -14,10 +14,11 @@ import (
 )
 
 func TestExtrairFrames(t *testing.T) {
-	var frame [6]byte
+	var frame [7]byte
 	frame[0] = marcaFrame
-	frame[1] = tipoEvento
-	binary.LittleEndian.PutUint32(frame[2:], 1000)
+	frame[1] = tipoEntrada
+	frame[2] = 30
+	binary.LittleEndian.PutUint32(frame[3:], 1000)
 
 	buf := []byte{0x00, 0xAA, 0x7F}
 	buf = append(buf, frame[:]...)
@@ -39,7 +40,7 @@ func TestSessao(t *testing.T) {
 	var s sessao
 	ancora := time.Date(2026, 11, 18, 12, 0, 0, 0, fuso)
 
-	if _, ok := s.aplicar(tipoEvento, 50, ancora); ok {
+	if _, ok := s.aplicar(tipoEntrada, 50, ancora); ok {
 		t.Fatal("evento antes de SETUP")
 	}
 	if _, ok := s.aplicar(tipoBegin, 0, ancora); ok {
@@ -48,7 +49,7 @@ func TestSessao(t *testing.T) {
 	if _, ok := s.aplicar(tipoSetup, 1000, ancora); ok {
 		t.Fatal("SETUP nao grava")
 	}
-	if _, ok := s.aplicar(tipoEvento, 1500, ancora); ok {
+	if _, ok := s.aplicar(tipoEntrada, 1500, ancora); ok {
 		t.Fatal("evento antes de BEGIN")
 	}
 	if _, ok := s.aplicar(tipoBegin, 0, ancora); ok {
@@ -56,31 +57,57 @@ func TestSessao(t *testing.T) {
 	}
 
 	want := ancora.Add(1500 * time.Millisecond)
-	got, ok := s.aplicar(tipoEvento, 2500, want)
+	got, ok := s.aplicar(tipoEntrada, 2500, want)
 	if !ok {
 		t.Fatal("evento valido")
 	}
 	if !got.Equal(want) {
 		t.Fatalf("got %s want %s", got, want)
 	}
-	if _, ok := s.aplicar(tipoEvento, 999, ancora); ok {
+	if _, ok := s.aplicar(tipoEntrada, 999, ancora); ok {
 		t.Fatal("millis menor que SETUP")
 	}
 
 	nova := ancora.Add(time.Hour)
 	s.aplicar(tipoSetup, 10, nova)
-	if _, ok := s.aplicar(tipoEvento, 20, nova); ok {
+	if _, ok := s.aplicar(tipoEntrada, 20, nova); ok {
 		t.Fatal("SETUP novo exige BEGIN")
 	}
 	s.aplicar(tipoBegin, 0, nova)
-	got, ok = s.aplicar(tipoEvento, 11, nova.Add(time.Millisecond))
+	got, ok = s.aplicar(tipoEntrada, 11, nova.Add(time.Millisecond))
 	if !ok || !got.Equal(nova.Add(time.Millisecond)) {
 		t.Fatalf("reancora got %s ok %v", got, ok)
 	}
 
-	got, ok = s.aplicar(tipoEvento, 10+48*60*60*1000, nova)
+	got, ok = s.aplicar(tipoEntrada, 10+48*60*60*1000, nova)
 	if !ok || !got.Equal(nova) {
 		t.Fatalf("futuro got %s ok %v", got, ok)
+	}
+}
+
+func TestFontesNaoDividemRelogio(t *testing.T) {
+	sessoes := map[byte]*sessao{}
+	ancora := time.Date(2026, 11, 23, 20, 0, 0, 0, fuso)
+	if _, ok := aplicarFonte(sessoes, 30, tipoSetup, 1000, ancora); ok {
+		t.Fatal("setup grava")
+	}
+	aplicarFonte(sessoes, 30, tipoBegin, 0, ancora)
+	got, ok := aplicarFonte(sessoes, 30, tipoEntrada, 2000, ancora.Add(time.Second))
+	if !ok || !got.Equal(ancora.Add(time.Second)) {
+		t.Fatalf("entrada %s ok %v", got, ok)
+	}
+
+	if _, ok := aplicarFonte(sessoes, 2, tipoSetup, 9000, ancora); ok {
+		t.Fatal("setup saida grava")
+	}
+	aplicarFonte(sessoes, 2, tipoBegin, 0, ancora)
+	got, ok = aplicarFonte(sessoes, 2, tipoSaida, 9000, ancora)
+	if !ok || !got.Equal(ancora) {
+		t.Fatalf("saida %s ok %v", got, ok)
+	}
+	got, ok = aplicarFonte(sessoes, 30, tipoEntrada, 3000, ancora.Add(2*time.Second))
+	if !ok || !got.Equal(ancora.Add(2*time.Second)) {
+		t.Fatalf("entrada depois da saida %s ok %v", got, ok)
 	}
 }
 

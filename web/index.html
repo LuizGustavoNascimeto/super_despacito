@@ -17,7 +17,8 @@
   <main>
     <section class="card" aria-labelledby="tit-hora">
       <h2 id="tit-hora">Por hora</h2>
-      <div class="horas" id="horas" role="group" aria-label="Eventos por hora do dia, fuso -03"></div>
+      <p class="legenda"><span><i class="amostra entrada"></i> Entrada</span><span><i class="amostra saida"></i> Saída</span></p>
+      <div class="horas" id="horas" role="group" aria-label="Entradas e saídas por hora do dia, fuso -03"></div>
     </section>
     <section class="card" aria-labelledby="tit-janela">
       <h2 id="tit-janela">Recente</h2>
@@ -26,11 +27,13 @@
         <button type="button" data-janela="m" aria-pressed="false">60 minutos</button>
         <button type="button" data-janela="h" aria-pressed="false">24 horas</button>
       </div>
-      <div class="horas densa" id="janela" role="group" aria-label="Eventos no intervalo recente"></div>
+      <p class="legenda"><span><i class="amostra entrada"></i> Entrada</span><span><i class="amostra saida"></i> Saída</span></p>
+      <div class="horas densa" id="janela" role="group" aria-label="Entradas e saídas no intervalo recente"></div>
       <p class="eixo" id="eixo"></p>
     </section>
     <section class="card" aria-labelledby="tit-cal">
       <h2 id="tit-cal">Calendário</h2>
+      <p class="legenda"><span><i class="amostra entrada"></i> Entrada</span><span><i class="amostra saida"></i> Saída</span></p>
       <div class="mes-nav">
         <button type="button" class="secundario" id="mes-antes" aria-label="Mês anterior">Anterior</button>
         <p id="mes-rotulo"></p>

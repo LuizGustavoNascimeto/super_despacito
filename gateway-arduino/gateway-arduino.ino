@@ -5,9 +5,9 @@
 // | DEST | SOURCE | FLAG | TIPO | MILLIS |
 // +------+--------+------+------+--------+
 // FLAG: 0 = DATA, 1 = ACK
-// TIPO: SETUP 0x01, BEGIN 0x02, EVENT 0x03
+// TIPO: SETUP 0x01, BEGIN 0x02, ENTRADA 0x03, SAIDA 0x04
 // MILLIS: uint32 little-endian, relogio do no
-// Serial pro Go: 0xAA, tipo, millis. Go ancora na chegada do SETUP.
+// Serial pro Go: 0xAA, tipo, fonte, millis. Go ancora o SETUP daquela fonte.
 
 struct Packet {
   byte dest;
@@ -34,7 +34,8 @@ const byte ACK = 1;
 const byte MARCA_FRAME = 0xAA;
 const byte TIPO_SETUP = 0x01;
 const byte TIPO_BEGIN = 0x02;
-const byte TIPO_EVENTO = 0x03;
+const byte TIPO_ENTRADA = 0x03;
+const byte TIPO_SAIDA = 0x04;
 
 void setup() {
   checarQuadro();
@@ -54,40 +55,35 @@ void setup() {
   radio.setDataRate(RF24_250KBPS);
 
   radio.openWritingPipe(address[0]);
-  radio.openReadingPipe(0, address[1]);
-
-
-  
+  radio.openReadingPipe(0, address[1]);  
   radio.startListening();
-
-
-  
 }
 
 bool tipoValido(byte tipo) {
-  return tipo == TIPO_SETUP || tipo == TIPO_BEGIN || tipo == TIPO_EVENTO;
+  return tipo == TIPO_SETUP || tipo == TIPO_BEGIN || tipo == TIPO_ENTRADA || tipo == TIPO_SAIDA;
 }
 
-void quadro(byte tipo, uint32_t ms, byte out[6]) {
+void quadro(byte tipo, byte fonte, uint32_t ms, byte out[7]) {
   out[0] = MARCA_FRAME;
   out[1] = tipo;
-  out[2] = (byte)ms;
-  out[3] = (byte)(ms >> 8);
-  out[4] = (byte)(ms >> 16);
-  out[5] = (byte)(ms >> 24);
+  out[2] = fonte;
+  out[3] = (byte)ms;
+  out[4] = (byte)(ms >> 8);
+  out[5] = (byte)(ms >> 16);
+  out[6] = (byte)(ms >> 24);
 }
 
-void escreverQuadro(byte tipo, uint32_t ms) {
-  byte out[6];
-  quadro(tipo, ms, out);
+void escreverQuadro(byte tipo, byte fonte, uint32_t ms) {
+  byte out[7];
+  quadro(tipo, fonte, ms, out);
   Serial.write(out, sizeof(out));
 }
 
 void checarQuadro() {
-  byte out[6];
-  quadro(TIPO_EVENTO, 0xA1B2C3D4UL, out);
-  if (out[0] != MARCA_FRAME || out[1] != TIPO_EVENTO || out[2] != 0xD4 ||
-      out[3] != 0xC3 || out[4] != 0xB2 || out[5] != 0xA1) {
+  byte out[7];
+  quadro(TIPO_ENTRADA, 0x1E, 0xA1B2C3D4UL, out);
+  if (out[0] != MARCA_FRAME || out[1] != TIPO_ENTRADA || out[2] != 0x1E ||
+      out[3] != 0xD4 || out[4] != 0xC3 || out[5] != 0xB2 || out[6] != 0xA1) {
     while (1) {}
   }
 }
@@ -161,11 +157,11 @@ void receive() {
   radio.write(&ack, sizeof(ack));
   radio.startListening();
   // millis do no, nao o millis() daqui: o no segurou o quadro no buffer
-  escreverQuadro(packet.tipo, packet.ms);
+  escreverQuadro(packet.tipo, packet.source, packet.ms);
 }
 
 void loop() {
-  //send(GODOI, TIPO_EVENTO, millis());
+  //send(GODOI, TIPO_ENTRADA, millis());
   receive();
 
   //delay(1000);

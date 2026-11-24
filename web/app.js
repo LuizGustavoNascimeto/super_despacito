@@ -59,17 +59,21 @@ function p2(n) {
   return String(n).padStart(2, "0");
 }
 
-function degraus(contagens) {
-  const max = contagens.reduce((a, b) => Math.max(a, b), 0);
+function degraus(contagens, topo) {
+  const max = topo == null ? contagens.reduce((a, b) => Math.max(a, b), 0) : topo;
   return contagens.map((n) => (n === 0 || max === 0 ? 0 : Math.ceil((n / max) * 4)));
 }
 
-function urlEventos(de, ate) {
+function urlSerie(caminho, de, ate) {
   const q = new URLSearchParams();
   if (de) q.set("startDate", de);
   if (ate) q.set("endDate", ate);
   const s = q.toString();
-  return "http://127.0.0.1:8080/events" + (s ? "?" + s : "");
+  return "http://127.0.0.1:8080" + caminho + (s ? "?" + s : "");
+}
+
+function urlEventos(de, ate) {
+  return urlSerie("/events", de, ate);
 }
 
 function intervaloValido(de, ate) {
@@ -82,16 +86,28 @@ function ordemEventos(lista, sentido) {
   return copia;
 }
 
-function gradeMes(contagem, ano, mes) {
+function gradeMes(entrada, saida, ano, mes) {
   const offset = (new Date(Date.UTC(ano, mes - 1, 1)).getUTCDay() + 6) % 7;
   const ultimo = new Date(Date.UTC(ano, mes, 0)).getUTCDate();
   const celulas = [];
   for (let i = 0; i < offset; i++) celulas.push(null);
   for (let d = 1; d <= ultimo; d++) {
     const chave = ano + "-" + p2(mes) + "-" + p2(d);
-    celulas.push({ d: d, chave: chave, n: contagem[chave] || 0 });
+    celulas.push({ d: d, chave: chave, n: entrada[chave] || 0, s: saida[chave] || 0 });
   }
   return celulas;
+}
+
+function maisNovo(lista) {
+  let melhor = null;
+  for (let i = 0; i < lista.length; i++) {
+    if (!melhor || lista[i].t >= melhor.t) melhor = lista[i];
+  }
+  return melhor;
+}
+
+function textoConta(n, uma, varias) {
+  return n + " " + (n === 1 ? uma : varias);
 }
 
 function rotuloDia(dia) {
@@ -133,11 +149,14 @@ if (typeof document === "undefined") {
   const fora = [{ t: 1 }, { t: 3 }, { t: 2 }];
   if (ordemEventos(fora, "novo").map((x) => x.t).join() !== "3,2,1") throw new Error("novo fora");
   if (ordemEventos(fora, "velho").map((x) => x.t).join() !== "1,2,3") throw new Error("velho fora");
-  const cal = gradeMes({ "2026-11-18": 4, "2026-11-23": 1 }, 2026, 11);
+  if (degraus([0, 2], 8).join() !== "0,1") throw new Error("par");
+  const su = urlSerie("/saidas", "2026-11-18", "2026-11-18");
+  if (!su.endsWith("/saidas?startDate=2026-11-18&endDate=2026-11-18")) throw new Error(su);
+  const cal = gradeMes({ "2026-11-18": 4 }, { "2026-11-23": 1 }, 2026, 11);
   const d18 = cal.find((c) => c && c.d === 18);
   const d23 = cal.find((c) => c && c.d === 23);
-  if (!d18 || d18.n !== 4 || d18.chave !== "2026-11-18") throw new Error("cal 18");
-  if (!d23 || d23.n !== 1) throw new Error("cal 23");
+  if (!d18 || d18.n !== 4 || d18.s !== 0 || d18.chave !== "2026-11-18") throw new Error("cal 18");
+  if (!d23 || d23.n !== 0 || d23.s !== 1) throw new Error("cal 23");
   if (cal.filter(Boolean).length !== 30) throw new Error("cal dias");
   if (cal[0] !== null || cal[6].d !== 1) throw new Error("cal semana " + cal.slice(0, 8).map((c) => (c ? c.d : "-")));
   const agoraFixo = Date.parse("2026-11-23T20:34:00.000-03:00");
@@ -162,10 +181,11 @@ if (typeof document === "undefined") {
   const eventos = [];
   let modo = "s";
   let celulasJanela = [];
-  const contagem = Array(24).fill(0);
+  const entradasHora = Array(24).fill(0);
+  const saidasHora = Array(24).fill(0);
   const primeiro = Array(24).fill(null);
-  let fonte = null;
-  let recente = -1;
+  let fonteEntrada = null;
+  let fonteSaida = null;
   let marcada = -1;
   let diaAberto = "";
   let listaAberta = null;
@@ -182,28 +202,33 @@ if (typeof document === "undefined") {
     b.type = "button";
     b.className = "celula";
     b.dataset.hora = String(h);
-    b.innerHTML = '<span class="trilho"><span class="barra"></span></span><span class="num">' + p2(h) + "</span>";
+    b.innerHTML = '<span class="trilho"><span class="barra entrada"></span><span class="barra saida"></span></span><span class="num">' + p2(h) + "</span>";
     b.addEventListener("click", () => marcar(h));
     horasEl.appendChild(b);
     botoes.push(b);
   }
 
   function pintar() {
-    const passos = degraus(contagem);
+    const max = Math.max(entradasHora.reduce((a, b) => Math.max(a, b), 0), saidasHora.reduce((a, b) => Math.max(a, b), 0));
+    const de = degraus(entradasHora, max);
+    const ds = degraus(saidasHora, max);
+    const novo = maisNovo(eventos);
     for (let h = 0; h < 24; h++) {
       const b = botoes[h];
-      const n = contagem[h];
-      b.dataset.vazio = n === 0 ? "true" : "false";
-      b.dataset.recente = h === recente && n > 0 ? "true" : "false";
-      b.disabled = n === 0;
+      const e = entradasHora[h];
+      const s = saidasHora[h];
+      b.dataset.vazio = e + s === 0 ? "true" : "false";
+      b.dataset.recente = novo && novo.hora === h ? "true" : "false";
+      b.disabled = e + s === 0;
       b.setAttribute("aria-pressed", h === marcada ? "true" : "false");
-      b.setAttribute("aria-label", p2(h) + " h, " + n + (n === 1 ? " evento" : " eventos"));
-      b.querySelector(".barra").style.setProperty("--degrau", String(passos[h]));
+      b.setAttribute("aria-label", p2(h) + " h, " + textoConta(e, "entrada", "entradas") + ", " + textoConta(s, "saída", "saídas"));
+      b.querySelector(".entrada").style.setProperty("--degrau", String(de[h]));
+      b.querySelector(".saida").style.setProperty("--degrau", String(ds[h]));
     }
   }
 
   function marcar(h) {
-    if (!contagem[h]) return;
+    if (!entradasHora[h] && !saidasHora[h]) return;
     marcada = marcada === h ? -1 : h;
     registroEl.querySelectorAll(".marcada").forEach((el) => el.classList.remove("marcada"));
     if (marcada >= 0) {
@@ -239,7 +264,11 @@ if (typeof document === "undefined") {
       fr.textContent = "." + ev.fracao;
       tempo.appendChild(fr);
     }
+    const tipo = document.createElement("span");
+    tipo.className = "tipo " + ev.tipo;
+    tipo.textContent = ev.tipo === "saida" ? "saída" : "entrada";
     li.appendChild(tempo);
+    li.appendChild(tipo);
     listaAberta.appendChild(li);
     if (!primeiro[ev.hora]) primeiro[ev.hora] = li;
   }
@@ -270,7 +299,7 @@ if (typeof document === "undefined") {
     for (let i = 0; i < n; i++) {
       const c = document.createElement("div");
       c.className = "celula estatica";
-      c.innerHTML = '<span class="trilho"><span class="barra"></span></span>';
+      c.innerHTML = '<span class="trilho"><span class="barra entrada"></span><span class="barra saida"></span></span>';
       janelaEl.appendChild(c);
       celulasJanela.push(c);
     }
@@ -278,26 +307,36 @@ if (typeof document === "undefined") {
   }
 
   function pintarJanela() {
-    const serie = barrasJanela(eventos.map((ev) => ev.t), modo, Date.now());
-    if (celulasJanela.length !== serie.n) {
+    const agora = Date.now();
+    const entradas = barrasJanela(eventos.filter((ev) => ev.tipo === "entrada").map((ev) => ev.t), modo, agora);
+    const saidas = barrasJanela(eventos.filter((ev) => ev.tipo === "saida").map((ev) => ev.t), modo, agora);
+    if (celulasJanela.length !== entradas.n) {
       montarJanela();
       return;
     }
-    const passos = degraus(serie.contagens);
+    const max = Math.max(
+      entradas.contagens.reduce((a, b) => Math.max(a, b), 0),
+      saidas.contagens.reduce((a, b) => Math.max(a, b), 0)
+    );
+    const de = degraus(entradas.contagens, max);
+    const ds = degraus(saidas.contagens, max);
     let ultimo = -1;
-    for (let i = serie.contagens.length - 1; i >= 0; i--) {
-      if (serie.contagens[i] > 0) {
+    for (let i = entradas.n - 1; i >= 0; i--) {
+      if (entradas.contagens[i] + saidas.contagens[i] > 0) {
         ultimo = i;
         break;
       }
     }
+    const serie = entradas;
     for (let i = 0; i < serie.n; i++) {
       const c = celulasJanela[i];
-      const n = serie.contagens[i];
-      c.dataset.vazio = n === 0 ? "true" : "false";
+      const e = entradas.contagens[i];
+      const s = saidas.contagens[i];
+      c.dataset.vazio = e + s === 0 ? "true" : "false";
       c.dataset.recente = modo === "h" && i === ultimo ? "true" : "false";
-      c.setAttribute("aria-label", rotuloRelogio(serie.inicio + i * serie.passo, modo) + ", " + n + (n === 1 ? " evento" : " eventos"));
-      c.querySelector(".barra").style.setProperty("--degrau", String(passos[i]));
+      c.setAttribute("aria-label", rotuloRelogio(serie.inicio + i * serie.passo, modo) + ", " + textoConta(e, "entrada", "entradas") + ", " + textoConta(s, "saída", "saídas"));
+      c.querySelector(".entrada").style.setProperty("--degrau", String(de[i]));
+      c.querySelector(".saida").style.setProperty("--degrau", String(ds[i]));
     }
     eixoEl.replaceChildren();
     [0, Math.floor((serie.n - 1) / 2), serie.n - 1].forEach((i) => {
@@ -309,10 +348,7 @@ if (typeof document === "undefined") {
 
   function pintarCalendario() {
     if (!mesVista) {
-      let dia = null;
-      for (let i = 0; i < eventos.length; i++) {
-        if (!dia || eventos[i].t > dia.t) dia = eventos[i];
-      }
+      const dia = maisNovo(eventos);
       if (dia) {
         const p = dia.dia.split("-");
         mesVista = { y: Number(p[0]), m: Number(p[1]) };
@@ -321,20 +357,17 @@ if (typeof document === "undefined") {
         mesVista = { y: agora.getUTCFullYear(), m: agora.getUTCMonth() + 1 };
       }
     }
-    const contagemDia = {};
-    let recenteDia = "";
-    let recenteT = -1;
+    const contagemEntrada = {};
+    const contagemSaida = {};
     for (let i = 0; i < eventos.length; i++) {
       const ev = eventos[i];
-      contagemDia[ev.dia] = (contagemDia[ev.dia] || 0) + 1;
-      if (ev.t >= recenteT) {
-        recenteT = ev.t;
-        recenteDia = ev.dia;
-      }
+      const mapa = ev.tipo === "saida" ? contagemSaida : contagemEntrada;
+      mapa[ev.dia] = (mapa[ev.dia] || 0) + 1;
     }
+    const novo = maisNovo(eventos);
     mesRotuloEl.textContent = MESES[mesVista.m - 1] + " de " + mesVista.y;
     calendarioEl.replaceChildren();
-    gradeMes(contagemDia, mesVista.y, mesVista.m).forEach((c) => {
+    gradeMes(contagemEntrada, contagemSaida, mesVista.y, mesVista.m).forEach((c) => {
       const el = document.createElement("div");
       el.className = "dia-cal";
       if (!c) {
@@ -343,11 +376,13 @@ if (typeof document === "undefined") {
         calendarioEl.appendChild(el);
         return;
       }
-      const n = c.n;
-      el.dataset.vazio = n === 0 ? "true" : "false";
-      el.dataset.recente = c.chave === recenteDia ? "true" : "false";
-      el.setAttribute("aria-label", rotuloDia(c.chave) + ", " + n + (n === 1 ? " evento" : " eventos"));
-      el.innerHTML = "<span>" + c.d + "</span>" + (n ? '<span class="qtd">' + n + "</span>" : "");
+      el.dataset.vazio = c.n + c.s === 0 ? "true" : "false";
+      el.dataset.recente = novo && c.chave === novo.dia ? "true" : "false";
+      el.setAttribute("aria-label", rotuloDia(c.chave) + ", " + textoConta(c.n, "entrada", "entradas") + ", " + textoConta(c.s, "saída", "saídas"));
+      let qtd = "";
+      if (c.n) qtd += '<span class="qtd entrada">' + c.n + "</span>";
+      if (c.s) qtd += '<span class="qtd saida">' + c.s + "</span>";
+      el.innerHTML = "<span>" + c.d + "</span>" + (qtd ? '<span class="qtds">' + qtd + "</span>" : "");
       calendarioEl.appendChild(el);
     });
   }
@@ -362,10 +397,10 @@ if (typeof document === "undefined") {
   }
 
   function limpar() {
-    contagem.fill(0);
+    entradasHora.fill(0);
+    saidasHora.fill(0);
     eventos.length = 0;
     primeiro.fill(null);
-    recente = -1;
     marcada = -1;
     diaAberto = "";
     listaAberta = null;
@@ -383,45 +418,82 @@ if (typeof document === "undefined") {
     document.getElementById("ligacao").dataset.estado = nome;
   }
 
-  function ligar(de, ate) {
-    if (fonte) fonte.close();
-    limpar();
-    aberto = false;
-    ultimoEvento = 0;
-    estado("ligando");
-    fonte = new EventSource(urlEventos(de, ate));
+  function recontar() {
+    entradasHora.fill(0);
+    saidasHora.fill(0);
+    for (let i = 0; i < eventos.length; i++) {
+      if (eventos[i].tipo === "saida") saidasHora[eventos[i].hora] += 1;
+      else entradasHora[eventos[i].hora] += 1;
+    }
+    total = eventos.length;
+  }
+
+  // O servidor reenvia o arquivo inteiro a cada conexão.
+  function soltar(tipo) {
+    let i = 0;
+    while (i < eventos.length) {
+      if (eventos[i].tipo === tipo) eventos.splice(i, 1);
+      else i += 1;
+    }
+    recontar();
+    pintarRegistro();
+    pintar();
+    pintarJanela();
+    pintarCalendario();
+    vazioEl.hidden = total > 0;
+  }
+
+  function receber(tipo, msg) {
+    const ev = instante(msg.data);
+    if (!ev) return;
+    ev.tipo = tipo;
+    const agora = Date.now();
+    const vivo = aberto && ultimoEvento > 0 && agora - ultimoEvento > 400;
+    ultimoEvento = agora;
+    if (tipo === "saida") saidasHora[ev.hora] += 1;
+    else entradasHora[ev.hora] += 1;
+    eventos.push(ev);
+    total += 1;
+    vazioEl.hidden = true;
+    pintarRegistro();
+    pintar();
+    pintarJanela();
+    pintarCalendario();
+    if (vivo) pulsar();
+  }
+
+  function abrirFonte(caminho, tipo, de, ate) {
+    const fonte = new EventSource(urlSerie(caminho, de, ate));
     fonte.onopen = () => {
-      aberto = true;
-      estado("ao vivo");
-      erroEl.hidden = true;
-      vazioEl.hidden = total > 0;
+      soltar(tipo);
+      if (tipo === "entrada") {
+        aberto = true;
+        estado("ao vivo");
+        erroEl.hidden = true;
+      }
     };
-    fonte.onmessage = (msg) => {
-      const ev = instante(msg.data);
-      if (!ev) return;
-      const agora = Date.now();
-      const vivo = aberto && ultimoEvento > 0 && agora - ultimoEvento > 400;
-      ultimoEvento = agora;
-      contagem[ev.hora] += 1;
-      recente = ev.hora;
-      eventos.push(ev);
-      total += 1;
-      vazioEl.hidden = true;
-      pintarRegistro();
-      pintar();
-      pintarJanela();
-      pintarCalendario();
-      if (vivo) pulsar();
-    };
-    const esta = fonte;
+    fonte.onmessage = (msg) => receber(tipo, msg);
     fonte.onerror = () => {
-      if (fonte !== esta) return;
-      estado(esta.readyState === EventSource.CLOSED ? "sem ligação" : "reconectando");
+      if (tipo !== "entrada") return;
+      if (fonteEntrada !== fonte) return;
+      estado(fonte.readyState === EventSource.CLOSED ? "sem ligação" : "reconectando");
       if (total === 0) {
         erroEl.hidden = false;
         erroEl.textContent = "Sem ligação. O gateway precisa estar em 127.0.0.1:8080.";
       }
     };
+    return fonte;
+  }
+
+  function ligar(de, ate) {
+    if (fonteEntrada) fonteEntrada.close();
+    if (fonteSaida) fonteSaida.close();
+    limpar();
+    aberto = false;
+    ultimoEvento = 0;
+    estado("ligando");
+    fonteEntrada = abrirFonte("/events", "entrada", de, ate);
+    fonteSaida = abrirFonte("/saidas", "saida", de, ate);
   }
 
   formEl.addEventListener("submit", (ev) => {

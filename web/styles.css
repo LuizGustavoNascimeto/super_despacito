@@ -264,12 +264,17 @@ h2 {
 
 .dia-cal span { flex-shrink: 0; }
 
+.qtds { display: flex; gap: 4px; }
+
 .dia-cal .qtd {
-  color: var(--mudo);
   font-size: 0.8rem;
   font-weight: 700;
   line-height: 1;
 }
+
+.qtd.entrada { color: var(--ambar); }
+.tipo.entrada { color: #8a5e00; }
+.qtd.saida, .tipo.saida { color: var(--faixa); }
 
 .dia-cal[data-recente="true"] {
   box-shadow: 0 0 0 2px var(--folha), 0 0 0 4px var(--faixa);
@@ -285,21 +290,47 @@ h2 {
   font-variant-numeric: tabular-nums;
 }
 
+.legenda {
+  display: flex;
+  gap: 16px;
+  margin: -4px 0 12px;
+  color: var(--mudo);
+  font-size: 0.95rem;
+}
+
+.legenda span { display: flex; align-items: center; gap: 6px; }
+
+.amostra {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+}
+
+.amostra.entrada { background: var(--ambar); }
+.amostra.saida { background: var(--faixa); }
+
 .trilho {
   flex: 1;
   width: 100%;
   display: flex;
   align-items: flex-end;
+  gap: 2px;
   border-bottom: 1px solid var(--tinta);
 }
 
+.horas.densa .trilho { gap: 1px; }
+
 .barra {
-  width: 100%;
+  flex: 1 1 0;
+  min-width: 0;
   height: calc(var(--degrau) * 22%);
   background: var(--ambar);
   border-radius: 3px 3px 0 0;
   transition: height 180ms cubic-bezier(0.16, 1, 0.3, 1);
 }
+
+.barra.saida { background: var(--faixa); }
 
 .celula[data-vazio="true"] .barra {
   height: 0;
@@ -399,6 +430,13 @@ button[type="submit"]:disabled { opacity: 0.45; cursor: not-allowed; }
   font-weight: 400;
   font-size: 1rem;
   color: var(--mudo);
+}
+
+.tipo {
+  margin-left: 10px;
+  font-family: "Archivo Narrow", sans-serif;
+  font-weight: 700;
+  font-size: 0.95rem;
 }
 
 @media (max-width: 720px) {
