@@ -35,10 +35,24 @@ const byte TIPO_SETUP = 0x01;
 const byte TIPO_BEGIN = 0x02;
 const byte TIPO_EVENTO = 0x03;
 
+const int trigger = 4;
+const int echo = 6; // 8 e o CSN do radio
+const float LIMITE_CM = 10;
+
+float readDistance() {
+  digitalWrite(trigger, LOW);
+  delayMicroseconds(5);
+  digitalWrite(trigger, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(trigger, LOW);
+  return pulseIn(echo, HIGH, 30000) / 58.0;
+}
+
 void setup() {
   Serial.begin(115200);
   while (!Serial) {}
-  randomSeed(analogRead(A0));
+  pinMode(trigger, OUTPUT);
+  pinMode(echo, INPUT);
 
   if (!radio.begin()) {
     Serial.println(F("Radio hardware is not responding!!"));
@@ -150,7 +164,6 @@ void receive() {
 
 void loop() {
   static byte fase = 0;
-  static unsigned long proximo = 0;
 
   if (fase == 0) {
     if (send(LUIZ, TIPO_SETUP, millis())) fase = 1;
@@ -161,10 +174,19 @@ void loop() {
     return;
   }
 
-  unsigned long agora = millis();
-  if ((long)(agora - proximo) < 0) return;
+  static bool visto = false;
+  float dist = readDistance();
+  Serial.print(F("Distancia = "));
+  Serial.print(dist);
+  Serial.println(F(" cm"));
 
-  uint32_t ms = millis();
-  send(LUIZ, TIPO_EVENTO, ms);
-  proximo = ms + 1000UL + (unsigned long)random(0, 1001);
+  bool perto = dist > 0 && dist < LIMITE_CM;
+  if (perto && !visto) {
+    uint32_t ms = millis();
+    if (send(LUIZ, TIPO_EVENTO, ms)) visto = true;
+  } else if (!perto) {
+    visto = false;
+  }
+
+  delay(60);
 }
