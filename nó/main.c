@@ -75,6 +75,7 @@ void setup() {
   radio.printDetails();
   radio.printPrettyDetails();
   radio.stopListening();
+  delay(10000);
 }
 
 void printPacket(const Packet *p, int n) {
