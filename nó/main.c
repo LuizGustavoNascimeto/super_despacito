@@ -1,6 +1,8 @@
 #include <RF24.h>
 #include <printf.h>
 
+#include "music/sino.h"
+
 // PACKET
 // +------+--------+------+------+--------+
 // | DEST | SOURCE | FLAG | TIPO | MILLIS |
@@ -41,6 +43,8 @@ const int trigger = 4;
 const int echo = 6; // 8 e o CSN do radio
 const float LIMITE_CM = 10;
 
+const int buzzer = 10;
+
 float readDistance() {
   digitalWrite(trigger, LOW);
   delayMicroseconds(5);
@@ -55,6 +59,9 @@ void setup() {
   while (!Serial) {}
   pinMode(trigger, OUTPUT);
   pinMode(echo, INPUT);
+
+  pinMode(buzzer, OUTPUT);
+  tocarSino(buzzer);
 
   if (!radio.begin()) {
     Serial.println(F("Radio hardware is not responding!!"));
@@ -118,6 +125,8 @@ bool sendIfIdle(const Packet &packet) {
 
 bool send(byte dest, byte tipo, uint32_t ms) {
   Packet packet = {dest, MY_ADDRESS, DATA, tipo, ms};
+
+  tocarSino(buzzer);
 
   radio.stopListening();
   if (!sendIfIdle(packet)) {
