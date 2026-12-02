@@ -21,44 +21,46 @@ const (
 )
 
 // Frame de 7 bytes: 0xAA, tipo, fonte, millis uint32 little-endian.
-// SETUP reancora o relógio daquela fonte. BEGIN libera.
-// ENTRADA grava data.csv. SAIDA grava exit.csv.
+// SETUP apresenta a fonte e fecha a sessao. Cada BEGIN abre a sessao
+// e grava o millis daquele no como referencial. ENTRADA grava data.csv.
+// SAIDA grava exit.csv.
 
 type sessao struct {
-	sincronizada bool
-	ouvindo      bool
-	millisSetup  uint32
-	relogioSetup time.Time
+	fonte       byte
+	conhecida   bool
+	aberta      bool
+	millisBegin uint32
+	relogio     time.Time
 }
 
 func (s *sessao) aplicar(tipo byte, ms uint32, agora time.Time) (time.Time, bool) {
 	switch tipo {
 	case tipoSetup:
-		s.sincronizada = true
-		s.ouvindo = false
-		s.millisSetup = ms
-		s.relogioSetup = agora
-		log.Printf("SETUP millis=%d", ms)
+		s.conhecida = true
+		s.aberta = false
+		log.Printf("SETUP fonte=%d", s.fonte)
 		return time.Time{}, false
 	case tipoBegin:
-		if !s.sincronizada {
-			log.Println("BEGIN antes de SETUP, ignorado")
+		if !s.conhecida {
+			log.Printf("BEGIN antes de SETUP, ignorado")
 			return time.Time{}, false
 		}
-		s.ouvindo = true
-		log.Println("BEGIN")
+		s.aberta = true
+		s.millisBegin = ms
+		s.relogio = agora
+		log.Printf("BEGIN fonte=%d millis=%d", s.fonte, ms)
 		return time.Time{}, false
 	case tipoEntrada, tipoSaida:
-		if !s.sincronizada || !s.ouvindo {
+		if !s.aberta {
 			log.Println("EVENT antes de BEGIN, ignorado")
 			return time.Time{}, false
 		}
-		if ms < s.millisSetup {
-			log.Printf("EVENT millis=%d menor que SETUP %d, ignorado", ms, s.millisSetup)
+		if ms < s.millisBegin {
+			log.Printf("EVENT millis=%d menor que BEGIN %d, ignorado", ms, s.millisBegin)
 			return time.Time{}, false
 		}
-		delta := time.Duration(ms-s.millisSetup) * time.Millisecond
-		quando := s.relogioSetup.Add(delta)
+		delta := time.Duration(ms-s.millisBegin) * time.Millisecond
+		quando := s.relogio.Add(delta)
 		if quando.After(agora) {
 			log.Printf("EVENT no futuro %s, truncado", quando.Format(time.RFC3339Nano))
 			quando = agora
@@ -110,7 +112,11 @@ func loopSerial(entrada, saida *base) {
 func aplicarFonte(sessoes map[byte]*sessao, fonte, tipo byte, ms uint32, agora time.Time) (time.Time, bool) {
 	s := sessoes[fonte]
 	if s == nil {
-		s = &sessao{}
+		if tipo != tipoSetup {
+			log.Printf("fonte %d sem SETUP, ignorado", fonte)
+			return time.Time{}, false
+		}
+		s = &sessao{fonte: fonte}
 		sessoes[fonte] = s
 	}
 	return s.aplicar(tipo, ms, agora)

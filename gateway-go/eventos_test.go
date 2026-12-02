@@ -52,7 +52,7 @@ func TestSessao(t *testing.T) {
 	if _, ok := s.aplicar(tipoEntrada, 1500, ancora); ok {
 		t.Fatal("evento antes de BEGIN")
 	}
-	if _, ok := s.aplicar(tipoBegin, 0, ancora); ok {
+	if _, ok := s.aplicar(tipoBegin, 1000, ancora); ok {
 		t.Fatal("BEGIN nao grava")
 	}
 
@@ -65,7 +65,7 @@ func TestSessao(t *testing.T) {
 		t.Fatalf("got %s want %s", got, want)
 	}
 	if _, ok := s.aplicar(tipoEntrada, 999, ancora); ok {
-		t.Fatal("millis menor que SETUP")
+		t.Fatal("millis menor que BEGIN")
 	}
 
 	nova := ancora.Add(time.Hour)
@@ -73,10 +73,17 @@ func TestSessao(t *testing.T) {
 	if _, ok := s.aplicar(tipoEntrada, 20, nova); ok {
 		t.Fatal("SETUP novo exige BEGIN")
 	}
-	s.aplicar(tipoBegin, 0, nova)
+	s.aplicar(tipoBegin, 10, nova)
 	got, ok = s.aplicar(tipoEntrada, 11, nova.Add(time.Millisecond))
 	if !ok || !got.Equal(nova.Add(time.Millisecond)) {
 		t.Fatalf("reancora got %s ok %v", got, ok)
+	}
+
+	outro := nova.Add(time.Minute)
+	s.aplicar(tipoBegin, 100, outro)
+	got, ok = s.aplicar(tipoEntrada, 110, outro.Add(10*time.Millisecond))
+	if !ok || !got.Equal(outro.Add(10*time.Millisecond)) {
+		t.Fatalf("segundo BEGIN got %s ok %v", got, ok)
 	}
 
 	got, ok = s.aplicar(tipoEntrada, 10+48*60*60*1000, nova)
@@ -91,22 +98,24 @@ func TestFontesNaoDividemRelogio(t *testing.T) {
 	if _, ok := aplicarFonte(sessoes, 30, tipoSetup, 1000, ancora); ok {
 		t.Fatal("setup grava")
 	}
-	aplicarFonte(sessoes, 30, tipoBegin, 0, ancora)
-	got, ok := aplicarFonte(sessoes, 30, tipoEntrada, 2000, ancora.Add(time.Second))
-	if !ok || !got.Equal(ancora.Add(time.Second)) {
+	inicio30 := ancora.Add(4 * time.Second)
+	aplicarFonte(sessoes, 30, tipoBegin, 1800, inicio30)
+	got, ok := aplicarFonte(sessoes, 30, tipoEntrada, 2800, ancora.Add(5*time.Second))
+	if !ok || !got.Equal(ancora.Add(5*time.Second)) {
 		t.Fatalf("entrada %s ok %v", got, ok)
 	}
 
-	if _, ok := aplicarFonte(sessoes, 2, tipoSetup, 9000, ancora); ok {
+	if _, ok := aplicarFonte(sessoes, 2, tipoSetup, 900000, ancora); ok {
 		t.Fatal("setup saida grava")
 	}
-	aplicarFonte(sessoes, 2, tipoBegin, 0, ancora)
-	got, ok = aplicarFonte(sessoes, 2, tipoSaida, 9000, ancora)
-	if !ok || !got.Equal(ancora) {
+	inicio2 := ancora.Add(4 * time.Second)
+	aplicarFonte(sessoes, 2, tipoBegin, 900000, inicio2)
+	got, ok = aplicarFonte(sessoes, 2, tipoSaida, 900500, ancora.Add(4500*time.Millisecond))
+	if !ok || !got.Equal(ancora.Add(4500*time.Millisecond)) {
 		t.Fatalf("saida %s ok %v", got, ok)
 	}
-	got, ok = aplicarFonte(sessoes, 30, tipoEntrada, 3000, ancora.Add(2*time.Second))
-	if !ok || !got.Equal(ancora.Add(2*time.Second)) {
+	got, ok = aplicarFonte(sessoes, 30, tipoEntrada, 3800, ancora.Add(6*time.Second))
+	if !ok || !got.Equal(ancora.Add(6*time.Second)) {
 		t.Fatalf("entrada depois da saida %s ok %v", got, ok)
 	}
 }

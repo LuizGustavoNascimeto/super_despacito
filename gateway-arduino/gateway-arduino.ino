@@ -7,7 +7,9 @@
 // FLAG: 0 = DATA, 1 = ACK
 // TIPO: SETUP 0x01, BEGIN 0x02, ENTRADA 0x03, SAIDA 0x04
 // MILLIS: uint32 little-endian, relogio do no
-// Serial pro Go: 0xAA, tipo, fonte, millis. Go ancora o SETUP daquela fonte.
+// Serial pro Go: 0xAA, tipo, source do pacote, ms do pacote.
+// Nao troca endereco nem millis() do no pelo deste gateway.
+// Go abre a sessao no BEGIN dessa source.
 
 struct Packet {
   byte dest;
