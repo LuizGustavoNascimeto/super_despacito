@@ -8,7 +8,7 @@
 // | DEST | SOURCE | FLAG | TIPO | MILLIS |
 // +------+--------+------+------+--------+
 // FLAG: 0 = DATA, 1 = ACK
-// TIPO: SETUP 0x01, BEGIN 0x02, ENTRADA 0x03, SAIDA 0x04
+// TIPO: SETUP 0x01, BEGIN 0x02, ENTRADA 0x03, SAIDA 0x04, NOCONN 0x05
 // MILLIS: uint32 little-endian, relogio deste no
 
 struct Packet {
@@ -37,6 +37,7 @@ const byte TIPO_SETUP = 0x01;
 const byte TIPO_BEGIN = 0x02;
 const byte TIPO_ENTRADA = 0x03;
 const byte TIPO_SAIDA = 0x04;
+const byte TIPO_NOCONN = 0x05;
 const byte MEU_TIPO = TIPO_ENTRADA; // saida: TIPO_SAIDA e MY_ADDRESS = MURILLO
 
 const int trigger = 4;
@@ -45,6 +46,22 @@ const float LIMITE_CM = 10;
 
 const int buzzer = 10;
 
+// shortcut: fila de 4, subir se o no emitir mais rapido que o ACK
+const byte FILA = 4;
+Packet pendentes[FILA];
+byte nPendentes = 0;
+byte fase = 0;
+bool visto = false;
+bool enviandoFila = false;
+
+bool nocon(const Packet &reply) {
+  if (reply.flag != ACK || reply.tipo != TIPO_NOCONN) return false;
+  fase = 0;
+  visto = false;
+  nPendentes = 0;
+  return true;
+}
+
 float readDistance() {
   digitalWrite(trigger, LOW);
   delayMicroseconds(5);
@@ -52,6 +69,35 @@ float readDistance() {
   delayMicroseconds(10);
   digitalWrite(trigger, LOW);
   return pulseIn(echo, HIGH, 30000) / 58.0;
+}
+
+bool guardar(byte dest, byte tipo, uint32_t ms) {
+  for (byte i = 0; i < nPendentes; i++) {
+    if (pendentes[i].dest == dest && pendentes[i].tipo == tipo && pendentes[i].ms == ms)
+      return true;
+  }
+  if (nPendentes >= FILA) return false;
+  pendentes[nPendentes++] = {dest, MY_ADDRESS, DATA, tipo, ms};
+  return true;
+}
+
+void tirar(byte i) {
+  while (i + 1 < nPendentes) {
+    pendentes[i] = pendentes[i + 1];
+    i++;
+  }
+  nPendentes--;
+}
+
+bool confirmar(const Packet &ack) {
+  if (ack.flag != ACK || ack.dest != MY_ADDRESS) return false;
+  for (byte i = 0; i < nPendentes; i++) {
+    if (ack.source != pendentes[i].dest || ack.tipo != pendentes[i].tipo || ack.ms != pendentes[i].ms)
+      continue;
+    tirar(i);
+    return true;
+  }
+  return false;
 }
 
 void setup() {
@@ -124,7 +170,27 @@ bool sendIfIdle(const Packet &packet) {
   return false;
 }
 
+bool send(byte dest, byte tipo, uint32_t ms);
+
+bool checarFila() {
+  byte i = 0;
+  while (i < nPendentes) {
+    Packet p = pendentes[i];
+    if (send(LUIZ, p.tipo, p.ms)) continue;
+    if (nPendentes == 0) return false;
+    i++;
+  }
+  return true;
+}
+
 bool send(byte dest, byte tipo, uint32_t ms) {
+  if (!enviandoFila && tipo != TIPO_SETUP && tipo != TIPO_BEGIN) {
+    enviandoFila = true;
+    bool segue = checarFila();
+    enviandoFila = false;
+    if (!segue) return false;
+  }
+
   Packet packet = {dest, MY_ADDRESS, DATA, tipo, ms};
 
   tocarSino(buzzer);
@@ -134,6 +200,7 @@ bool send(byte dest, byte tipo, uint32_t ms) {
     Serial.println(F("Gave up resending, meio ocupado"));
     return false;
   }
+  guardar(dest, tipo, ms);
   radio.startListening();
   delayMicroseconds(300);
   unsigned long started = millis();
@@ -145,6 +212,11 @@ bool send(byte dest, byte tipo, uint32_t ms) {
     printPacket(&reply, sizeof(reply));
     if (reply.dest != MY_ADDRESS) continue;
     printPacket(&packet, sizeof(packet));
+    if (nocon(reply)) {
+      Serial.println(F("NOCONN"));
+      return false;
+    }
+    confirmar(reply);
 
     if (reply.flag == ACK && reply.source == dest && reply.tipo == tipo && reply.ms == ms) {
       Serial.println(F("ACK recived"));
@@ -175,8 +247,6 @@ void receive() {
 }
 
 void loop() {
-  static byte fase = 0;
-
   if (fase == 0) {
     if (send(LUIZ, TIPO_SETUP, millis())) fase = 1;
     return;
@@ -186,7 +256,6 @@ void loop() {
     return;
   }
 
-  static bool visto = false;
   float dist = readDistance();
   Serial.print(F("Distancia = "));
   Serial.print(dist);
