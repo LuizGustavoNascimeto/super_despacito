@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/binary"
 	"log"
+	"strconv"
 	"time"
 
 	"go.bug.st/serial"
@@ -23,7 +24,7 @@ const (
 // Frame de 7 bytes: 0xAA, tipo, fonte, millis uint32 little-endian.
 // SETUP apresenta a fonte e fecha a sessao. Cada BEGIN abre a sessao
 // e grava o millis daquele no como referencial. ENTRADA grava data.csv.
-// SAIDA grava exit.csv.
+// SAIDA grava exit.csv. fonte+millis repetido nao reaplica.
 
 type sessao struct {
 	fonte       byte
@@ -60,12 +61,7 @@ func (s *sessao) aplicar(tipo byte, ms uint32, agora time.Time) (time.Time, bool
 			return time.Time{}, false
 		}
 		delta := time.Duration(ms-s.millisBegin) * time.Millisecond
-		quando := s.relogio.Add(delta)
-		if quando.After(agora) {
-			log.Printf("EVENT no futuro %s, truncado", quando.Format(time.RFC3339Nano))
-			quando = agora
-		}
-		return quando, true
+		return s.relogio.Add(delta), true
 	default:
 		return time.Time{}, false
 	}
@@ -91,7 +87,13 @@ func extrairFrames(buf []byte) (frames [][7]byte, resto []byte) {
 	return frames, resto
 }
 
+// shortcut: concatena decimal sem separador; fonte 2 é prefixo de 25, separar se entrar placa de um dígito
+func chaveEvento(fonte byte, ms uint32) string {
+	return strconv.FormatUint(uint64(fonte), 10) + strconv.FormatUint(uint64(ms), 10)
+}
+
 func loopSerial(entrada, saida *base) {
+	visto := map[string]struct{}{}
 	for {
 		// Abrir a COM reseta o Nano. Ler na hora: o frame de SETUP
 		// chega nesse intervalo. Purge depois do boot apaga ele.
@@ -102,7 +104,7 @@ func loopSerial(entrada, saida *base) {
 			continue
 		}
 		log.Println(portaSerial, "aberta em 9600")
-		lerPorta(port, entrada, saida)
+		lerPorta(port, entrada, saida, visto)
 		port.Close()
 		log.Println("serial caiu, reabrindo", portaSerial)
 		time.Sleep(pausaReconexao)
@@ -122,7 +124,7 @@ func aplicarFonte(sessoes map[byte]*sessao, fonte, tipo byte, ms uint32, agora t
 	return s.aplicar(tipo, ms, agora)
 }
 
-func lerPorta(port serial.Port, entrada, saida *base) {
+func lerPorta(port serial.Port, entrada, saida *base, visto map[string]struct{}) {
 	acc := make([]byte, 0, 64)
 	tmp := make([]byte, 256)
 	sessoes := map[byte]*sessao{}
@@ -134,18 +136,33 @@ func lerPorta(port serial.Port, entrada, saida *base) {
 			frames, resto := extrairFrames(acc)
 			acc = resto
 			for _, frame := range frames {
+				tipo := frame[1]
+				fonte := frame[2]
 				ms := binary.LittleEndian.Uint32(frame[3:7])
-				quando, ok := aplicarFonte(sessoes, frame[2], frame[1], ms, time.Now())
-				if !ok {
+				chave := chaveEvento(fonte, ms)
+				if _, ok := visto[chave]; ok {
+					log.Printf("conflito fonte=%d millis=%d", fonte, ms)
 					continue
 				}
-				destino := entrada
-				if frame[1] == tipoSaida {
-					destino = saida
+				antes := sessoes[fonte]
+				beginAceito := tipo == tipoBegin && antes != nil && antes.conhecida
+				quando, ok := aplicarFonte(sessoes, fonte, tipo, ms, time.Now())
+				if tipo == tipoEntrada || tipo == tipoSaida {
+					if !ok {
+						continue
+					}
+					destino := entrada
+					if tipo == tipoSaida {
+						destino = saida
+					}
+					if err := destino.gravar(quando); err != nil {
+						log.Println("erro ao escrever no csv:", err)
+						continue
+					}
+				} else if tipo == tipoBegin && !beginAceito {
+					continue
 				}
-				if err := destino.gravar(quando); err != nil {
-					log.Println("erro ao escrever no csv:", err)
-				}
+				visto[chave] = struct{}{}
 			}
 		}
 		if err != nil {
