@@ -7,9 +7,9 @@
 // FLAG: 0 = DATA, 1 = ACK
 // TIPO: SETUP 0x01, BEGIN 0x02, ENTRADA 0x03, SAIDA 0x04
 // MILLIS: uint32 little-endian, relogio do no
+// ACK: o quinto byte (LSB do millis) e ERR. 0 = ok, 1 = NO_CONN.
 // Serial pro Go: 0xAA, tipo, source do pacote, ms do pacote.
-// Nao troca endereco nem millis() do no pelo deste gateway.
-// Go abre a sessao no BEGIN dessa source.
+// O Go responde um byte: 0 ok, 1 NO_CONN. O ACK sai depois dessa resposta.
 
 struct Packet {
   byte dest;
@@ -33,6 +33,8 @@ const byte MY_ADDRESS = LUIZ; // Set before flashing
 
 const byte DATA = 0;
 const byte ACK = 1;
+const byte ERR_OK = 0;
+const byte ERR_NO_CONN = 1;
 const byte MARCA_FRAME = 0xAA;
 const byte TIPO_SETUP = 0x01;
 const byte TIPO_BEGIN = 0x02;
@@ -145,6 +147,17 @@ void send(byte dest, byte tipo, uint32_t ms) {
   // Serial.println(F("DESISTI DO ACK")); 
 }
 
+byte lerVeredito() {
+  unsigned long started = millis();
+  while (millis() - started < 800) {
+    if (!Serial.available()) continue;
+    byte err = Serial.read();
+    if (err == ERR_OK) return ERR_OK;
+    return ERR_NO_CONN;
+  }
+  return ERR_NO_CONN;
+}
+
 void receive() {
   if (!radio.available()) return;
 
@@ -153,13 +166,17 @@ void receive() {
   if (packet.dest != MY_ADDRESS || packet.flag != DATA) return;
   if (!tipoValido(packet.tipo)) return;
 
+  // millis do no, nao o millis() daqui: o no segurou o quadro no buffer
+  escreverQuadro(packet.tipo, packet.source, packet.ms);
+  Serial.flush();
+  byte err = lerVeredito();
+
   Packet ack = {packet.source, MY_ADDRESS, ACK, packet.tipo, packet.ms};
+  ((byte *)&ack)[4] = err;
   radio.stopListening();
   delayMicroseconds(50);
   radio.write(&ack, sizeof(ack));
   radio.startListening();
-  // millis do no, nao o millis() daqui: o no segurou o quadro no buffer
-  escreverQuadro(packet.tipo, packet.source, packet.ms);
 }
 
 void loop() {

@@ -19,12 +19,15 @@ const (
 	tipoEntrada    byte = 0x03
 	tipoSaida      byte = 0x04
 	tamFrame            = 7
+	respOk         byte = 0
+	respNoConn     byte = 1
 )
 
 // Frame de 7 bytes: 0xAA, tipo, fonte, millis uint32 little-endian.
 // SETUP apresenta a fonte e fecha a sessao. Cada BEGIN abre a sessao
 // e grava o millis daquele no como referencial. ENTRADA grava data.csv.
 // SAIDA grava exit.csv. fonte+millis repetido nao reaplica.
+// Cada quadro recebe um byte de volta: 0 ok, 1 NO_CONN.
 
 type sessao struct {
 	fonte       byte
@@ -39,7 +42,7 @@ func (s *sessao) aplicar(tipo byte, ms uint32, agora time.Time) (time.Time, bool
 	case tipoSetup:
 		s.conhecida = true
 		s.aberta = false
-		log.Printf("SETUP fonte=%d", s.fonte)
+		log.Printf("SETUP fonte=%d millis=%d", s.fonte, ms)
 		return time.Time{}, false
 	case tipoBegin:
 		if !s.conhecida {
@@ -140,29 +143,44 @@ func lerPorta(port serial.Port, entrada, saida *base, visto map[string]struct{})
 				fonte := frame[2]
 				ms := binary.LittleEndian.Uint32(frame[3:7])
 				chave := chaveEvento(fonte, ms)
+				veredito := respNoConn
 				if _, ok := visto[chave]; ok {
 					log.Printf("conflito fonte=%d millis=%d", fonte, ms)
-					continue
+					veredito = respOk
+				} else {
+					antes := sessoes[fonte]
+					semSetup := antes == nil || !antes.conhecida
+					beginAceito := tipo == tipoBegin && !semSetup
+					quando, ok := aplicarFonte(sessoes, fonte, tipo, ms, time.Now())
+					aceito := false
+					if tipo == tipoSetup {
+						aceito = true
+					} else if tipo == tipoBegin {
+						aceito = beginAceito
+					} else if ok {
+						destino := entrada
+						if tipo == tipoSaida {
+							destino = saida
+						}
+						if err := destino.gravar(quando); err != nil {
+							log.Println("erro ao escrever no csv:", err)
+						} else {
+							aceito = true
+						}
+					}
+					if aceito {
+						if tipo == tipoEntrada || tipo == tipoSaida {
+							visto[chave] = struct{}{}
+						}
+						veredito = respOk
+					}
 				}
-				antes := sessoes[fonte]
-				beginAceito := tipo == tipoBegin && antes != nil && antes.conhecida
-				quando, ok := aplicarFonte(sessoes, fonte, tipo, ms, time.Now())
-				if tipo == tipoEntrada || tipo == tipoSaida {
-					if !ok {
-						continue
-					}
-					destino := entrada
-					if tipo == tipoSaida {
-						destino = saida
-					}
-					if err := destino.gravar(quando); err != nil {
-						log.Println("erro ao escrever no csv:", err)
-						continue
-					}
-				} else if tipo == tipoBegin && !beginAceito {
-					continue
+				if veredito == respNoConn {
+					log.Printf("NO_CONN fonte=%d millis=%d", fonte, ms)
 				}
-				visto[chave] = struct{}{}
+				if _, err := port.Write([]byte{veredito}); err != nil {
+					log.Println("erro ao responder serial:", err)
+				}
 			}
 		}
 		if err != nil {

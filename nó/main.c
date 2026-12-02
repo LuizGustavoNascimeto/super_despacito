@@ -8,8 +8,9 @@
 // | DEST | SOURCE | FLAG | TIPO | MILLIS |
 // +------+--------+------+------+--------+
 // FLAG: 0 = DATA, 1 = ACK
-// TIPO: SETUP 0x01, BEGIN 0x02, ENTRADA 0x03, SAIDA 0x04, NOCONN 0x05
+// TIPO: SETUP 0x01, BEGIN 0x02, ENTRADA 0x03, SAIDA 0x04
 // MILLIS: uint32 little-endian, relogio deste no
+// ACK: o quinto byte (LSB do millis) e o ERR da API. 0 = ok, 1 = NO_CONN.
 
 struct Packet {
   byte dest;
@@ -37,7 +38,8 @@ const byte TIPO_SETUP = 0x01;
 const byte TIPO_BEGIN = 0x02;
 const byte TIPO_ENTRADA = 0x03;
 const byte TIPO_SAIDA = 0x04;
-const byte TIPO_NOCONN = 0x05;
+const byte ERR_OK = 0;
+const byte ERR_NO_CONN = 1;
 const byte MEU_TIPO = TIPO_ENTRADA; // saida: TIPO_SAIDA e MY_ADDRESS = MURILLO
 
 const int trigger = 4;
@@ -54,12 +56,8 @@ byte fase = 0;
 bool visto = false;
 bool enviandoFila = false;
 
-bool nocon(const Packet &reply) {
-  if (reply.flag != ACK || reply.tipo != TIPO_NOCONN) return false;
-  fase = 0;
-  visto = false;
-  nPendentes = 0;
-  return true;
+bool mesmoMillis(uint32_t ack, uint32_t enviado) {
+  return (ack & 0xFFFFFF00UL) == (enviado & 0xFFFFFF00UL);
 }
 
 float readDistance() {
@@ -92,8 +90,8 @@ void tirar(byte i) {
 bool confirmar(const Packet &ack) {
   if (ack.flag != ACK || ack.dest != MY_ADDRESS) return false;
   for (byte i = 0; i < nPendentes; i++) {
-    if (ack.source != pendentes[i].dest || ack.tipo != pendentes[i].tipo || ack.ms != pendentes[i].ms)
-      continue;
+    if (ack.source != pendentes[i].dest || ack.tipo != pendentes[i].tipo) continue;
+    if (!mesmoMillis(ack.ms, pendentes[i].ms)) continue;
     tirar(i);
     return true;
   }
@@ -210,18 +208,23 @@ bool send(byte dest, byte tipo, uint32_t ms) {
     Packet reply;
     radio.read(&reply, sizeof(reply));
     printPacket(&reply, sizeof(reply));
-    if (reply.dest != MY_ADDRESS) continue;
+    if (reply.flag != ACK || reply.dest != MY_ADDRESS) continue;
+    if (reply.source != dest || reply.tipo != tipo || !mesmoMillis(reply.ms, ms)) continue;
     printPacket(&packet, sizeof(packet));
-    if (nocon(reply)) {
-      Serial.println(F("NOCONN"));
+
+    byte err = ((byte *)&reply)[4];
+    if (err == ERR_NO_CONN) {
+      fase = 0;
+      visto = false;
+      nPendentes = 0;
+      Serial.println(F("NO_CONN"));
       return false;
     }
-    confirmar(reply);
+    if (err != ERR_OK) continue;
 
-    if (reply.flag == ACK && reply.source == dest && reply.tipo == tipo && reply.ms == ms) {
-      Serial.println(F("ACK recived"));
-      return true;
-    }
+    confirmar(reply);
+    Serial.println(F("ACK recived"));
+    return true;
   }
   Serial.print(F("gave up "));
   Serial.println(ms);
