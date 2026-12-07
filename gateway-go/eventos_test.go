@@ -13,23 +13,25 @@ import (
 	"time"
 )
 
-func TestExtrairFrames(t *testing.T) {
-	var frame [7]byte
-	frame[0] = marcaFrame
-	frame[1] = tipoEntrada
-	frame[2] = 30
-	binary.LittleEndian.PutUint32(frame[3:], 1000)
-
-	buf := []byte{0x00, 0xAA, 0x7F}
-	buf = append(buf, frame[:]...)
-	buf = append(buf, 0xAA, tipoSetup)
-
-	frames, resto := extrairFrames(buf)
-	if len(frames) != 1 {
-		t.Fatalf("frames=%d", len(frames))
+func quadroBytes(tipo, fonte byte, ms ...uint32) []byte {
+	b := []byte{marcaFrame, tipo, fonte, byte(len(ms))}
+	var u [4]byte
+	for _, v := range ms {
+		binary.LittleEndian.PutUint32(u[:], v)
+		b = append(b, u[:]...)
 	}
-	if frames[0] != frame {
-		t.Fatalf("frame=%v", frames[0])
+	return b
+}
+
+func TestExtrairQuadros(t *testing.T) {
+	frame := quadroBytes(tipoEntrada, 30, 1000, 2000)
+	buf := []byte{0x00, 0xAA, 0x7F}
+	buf = append(buf, frame...)
+	buf = append(buf, marcaFrame, tipoSetup)
+
+	qs, resto := extrairQuadros(buf)
+	if len(qs) != 1 || qs[0].fonte != 30 || len(qs[0].ms) != 2 || qs[0].ms[1] != 2000 {
+		t.Fatalf("quadros=%v", qs)
 	}
 	if len(resto) != 2 || resto[0] != marcaFrame || resto[1] != tipoSetup {
 		t.Fatalf("resto=%v", resto)
@@ -37,7 +39,7 @@ func TestExtrairFrames(t *testing.T) {
 }
 
 func TestSessao(t *testing.T) {
-	var s sessao
+	var s conexao
 	ancora := time.Date(2026, 11, 18, 12, 0, 0, 0, fuso)
 
 	if _, ok := s.aplicar(tipoEntrada, 50, ancora); ok {
@@ -86,14 +88,15 @@ func TestSessao(t *testing.T) {
 		t.Fatalf("segundo BEGIN got %s ok %v", got, ok)
 	}
 
+	futuro := outro.Add(time.Duration(10+48*60*60*1000-100) * time.Millisecond)
 	got, ok = s.aplicar(tipoEntrada, 10+48*60*60*1000, nova)
-	if !ok || !got.Equal(nova) {
+	if !ok || !got.Equal(futuro) {
 		t.Fatalf("futuro got %s ok %v", got, ok)
 	}
 }
 
 func TestFontesNaoDividemRelogio(t *testing.T) {
-	sessoes := map[byte]*sessao{}
+	sessoes := map[byte]*conexao{}
 	ancora := time.Date(2026, 11, 23, 20, 0, 0, 0, fuso)
 	if _, ok := aplicarFonte(sessoes, 30, tipoSetup, 1000, ancora); ok {
 		t.Fatal("setup grava")
@@ -117,6 +120,48 @@ func TestFontesNaoDividemRelogio(t *testing.T) {
 	got, ok = aplicarFonte(sessoes, 30, tipoEntrada, 3800, ancora.Add(6*time.Second))
 	if !ok || !got.Equal(ancora.Add(6*time.Second)) {
 		t.Fatalf("entrada depois da saida %s ok %v", got, ok)
+	}
+}
+
+func TestChaveMorreComAConexao(t *testing.T) {
+	dir := t.TempDir()
+	entrada := novaBase(filepath.Join(dir, "data.csv"))
+	saida := novaBase(filepath.Join(dir, "exit.csv"))
+	sessoes := map[byte]*conexao{}
+	agora := time.Date(2026, 12, 2, 20, 0, 0, 0, fuso)
+	q := func(tipo, fonte byte, ms ...uint32) quadro {
+		return quadro{tipo: tipo, fonte: fonte, ms: ms}
+	}
+	if tratarFonte(sessoes, q(tipoSetup, 30, 1000), agora, entrada, saida) != respOk {
+		t.Fatal("setup")
+	}
+	if tratarFonte(sessoes, q(tipoEntrada, 30, 1100), agora, entrada, saida) != respNoConn {
+		t.Fatal("evento sem begin")
+	}
+	if tratarFonte(sessoes, q(tipoBegin, 30, 1000), agora, entrada, saida) != respOk {
+		t.Fatal("begin")
+	}
+	if tratarFonte(sessoes, q(tipoEntrada, 30, 1100, 1200), agora, entrada, saida) != respOk {
+		t.Fatal("lote")
+	}
+	if tratarFonte(sessoes, q(tipoEntrada, 30, 1100), agora, entrada, saida) != respOk {
+		t.Fatal("repetido")
+	}
+	if tratarFonte(sessoes, q(tipoSetup, 2, 50), agora, entrada, saida) != respOk {
+		t.Fatal("setup 2")
+	}
+	if tratarFonte(sessoes, q(tipoSetup, 30, 9000), agora, entrada, saida) != respOk {
+		t.Fatal("setup de novo")
+	}
+	if len(sessoes[30].visto) != 0 || !sessoes[2].conhecida {
+		t.Fatal("chaves")
+	}
+	corpo, err := os.ReadFile(entrada.caminho)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(string(corpo), "\n") != 3 {
+		t.Fatalf("csv %s", corpo)
 	}
 }
 
