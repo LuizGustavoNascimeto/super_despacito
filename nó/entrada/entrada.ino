@@ -45,7 +45,7 @@ const byte ERR_FALHA = 2;
 const byte MAX_NO_AR = 6;
 const byte BUF = 10;
 const byte TENTATIVAS = 3;
-const unsigned long PAUSA_ENVIO = 5000;
+const unsigned long PAUSA_ENVIO = 1000;
 
 const int trigger = 4;
 const int echo = 6; // 8 e o CSN do radio
@@ -183,8 +183,9 @@ bool sendIfIdle(const Packet &packet) {
       Serial.println(F("new try"));
       continue;
     }
-    radio.write(&packet, sizeof(packet));
-    return true;
+    // write() volta antes do quadro sair; a 250 kbps sao ~1.2 ms
+    radio.startFastWrite(&packet, sizeof(packet), false);
+    return radio.txStandBy();
   }
   return false;
 }
@@ -312,9 +313,9 @@ bool horaDeEnviar() {
 
 void lerSensor() {
   float dist = readDistance();
-  //Serial.print(F("Distancia = "));
-  //Serial.print(dist);
-  //Serial.println(F(" cm"));
+  Serial.print(F("Distancia = "));
+  Serial.print(dist);
+  Serial.println(F(" cm"));
 
   bool perto = dist > 0 && dist < LIMITE_CM;
   if (perto && !visto) {

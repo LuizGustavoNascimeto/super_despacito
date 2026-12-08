@@ -43,7 +43,7 @@ const byte ERR_FALHA = 2;
 const byte MAX_NO_AR = 6;
 const byte BUF = 10;
 const byte TENTATIVAS = 3;
-const unsigned long PAUSA_ENVIO = 5000;
+const unsigned long PAUSA_ENVIO = 1000;
 
 const int trigger = 4;
 const int echo = 6; // 8 e o CSN do radio

@@ -63,6 +63,7 @@ void setup() {
   radio.openWritingPipe(address[0]);
   radio.openReadingPipe(0, address[1]);
   radio.startListening();
+  delay(5000);
 }
 
 bool tipoValido(byte tipo) {
@@ -168,8 +169,9 @@ void receive() {
   ack.flag = ACK;
   ack.err = err;
   radio.stopListening();
-  delayMicroseconds(50);
-  radio.write(&ack, sizeof(ack));
+  // write() volta antes do quadro sair; a 250 kbps sao ~1.2 ms
+  radio.startFastWrite(&ack, sizeof(ack), false);
+  radio.txStandBy();
   radio.startListening();
 }
 
